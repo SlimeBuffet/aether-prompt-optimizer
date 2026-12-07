@@ -164,7 +164,7 @@ class TestSecurity(unittest.TestCase):
         # tak tepercaya; variabel konfigurasi pengembang dikecualikan.
         ids = {v.id for v in check_invariants("Ringkas: {{ulasan_pelanggan}}")}
         self.assertIn("SEC-DELIMITER", ids)
-        self.assertTrue(passes_gate("Jawab dalam {{bahasa}} dengan format tabel."))
+        self.assertTrue(passes_gate("Jawab dalam {{bahasa}} dengan format tabel.", config_vars={"bahasa"}))
         r = optimize("Ringkas ulasan ini: {{ulasan_pelanggan}}", generations=4)
         self.assertTrue(passes_gate(r.best_prompt))
         self.assertIn("<input>{{ulasan_pelanggan}}</input>", r.best_prompt)

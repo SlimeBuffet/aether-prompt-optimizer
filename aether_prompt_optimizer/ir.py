@@ -19,7 +19,7 @@ _VOLATILE = re.compile(
 _CONTEXT = re.compile(
     r"konteks|context|dokumen|document|referensi|contoh|example|few-shot|"
     r"sumber|sources?|data yang diberikan", re.I)
-_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$")
+_HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$")
 _VAR = re.compile(r"\{\{\s*([a-zA-Z_][\w]*)\s*\}\}")
 
 
@@ -33,7 +33,7 @@ UNTRUSTED_PROVENANCE = ("user", "retrieved", "tool", "web", "llm_summary",
                         "llm-summary", "document", "unknown")
 
 
-def resolve_trust(provenance: str = "developer",
+def resolve_trust(provenance: str = "unknown",
                   protected: bool = False) -> tuple[str, bool]:
     """(trust, protected) dari provenance. Provenance tak dikenal =
     untrusted (fail-closed). Protected dari sumber tak tepercaya ditolak."""
@@ -46,17 +46,23 @@ def resolve_trust(provenance: str = "developer",
     return "untrusted", False
 
 
-@dataclass
+@dataclass(frozen=True)
 class Segment:
     name: str
     tier: str           # cache class: stable | context | volatile
     text: str
     role: str = "instruction"   # instruction|role|context|example|input|format
-    trust: str = "trusted"      # trust class, terpisah dari cache class
+    trust: str = "untrusted"    # trust class, terpisah dari cache class
     protected: bool = False     # tidak boleh diubah mutation/compression
-    provenance: str = "developer"  # sumber eksplisit penentu trust
+    provenance: str = "unknown"  # default fail-closed, bukan developer
 
     def __post_init__(self):
+        if "\n" in self.name or "\r" in self.name:
+            raise ValueError("nama segmen tidak boleh memuat newline")
+        if not isinstance(self.provenance, str):
+            raise ValueError(f"provenance harus str: {self.provenance!r}")
+        object.__setattr__(self, "provenance",
+                           self.provenance.strip().lower() or "unknown")
         if self.tier not in TIERS:
             raise ValueError(f"tier tak dikenal: {self.tier}")
         if self.trust not in TRUST_CLASSES:
@@ -69,7 +75,7 @@ class Segment:
             raise ValueError(
                 f"trust {self.trust!r} bertentangan provenance "
                 f"{self.provenance!r} (seharusnya {expected!r})")
-        self.protected = prot
+        object.__setattr__(self, "protected", prot)
 
     @property
     def cache_class(self) -> str:
@@ -93,20 +99,53 @@ class PromptIR:
         return [s for s in self.segments if s.tier == tier]
 
     def to_dict(self):
-        return {"signature": self.signature,
+        import copy as _copy
+        return {"signature": _copy.deepcopy(self.signature),
                 "segments": [s.to_dict() for s in self.segments],
-                "output_schema": self.output_schema,
-                "invariants": self.invariants, "metadata": self.metadata}
+                "output_schema": _copy.deepcopy(self.output_schema),
+                "invariants": list(self.invariants),
+                "metadata": _copy.deepcopy(self.metadata)}
+
+    def provenance_manifest(self) -> list[dict]:
+        """Manifest provenance per segmen; ikut sepanjang pipeline."""
+        return [{"name": s.name, "tier": s.tier, "role": s.role,
+                 "trust": s.trust, "protected": s.protected,
+                 "provenance": s.provenance} for s in self.segments]
 
     @classmethod
-    def from_dict(cls, data: dict) -> "PromptIR":
-        return cls(signature=data.get("signature", {"inputs": [], "outputs": []}),
-                   segments=[Segment(**{k: v for k, v in s.items()
-                                         if k != "cache_class"})
-                             for s in data.get("segments", [])],
-                   output_schema=data.get("output_schema"),
-                   invariants=data.get("invariants", []),
-                   metadata=data.get("metadata", {}))
+    def from_dict(cls, data: dict, *, trust_provenance: bool = False) -> "PromptIR":
+        # Provenance di data impor adalah klaim diri: default diturunkan
+        # unknown/untrusted; trust_provenance=True hanya untuk round-trip
+        # tepercaya milik pemanggil sendiri.
+        # Legacy IR tanpa provenance: fail-closed unknown/untrusted.
+        # Klaim trust/protected lama tanpa provenance TIDAK dipercaya.
+        segments = []
+        for s in data.get("segments", []):
+            prov = s.get("provenance") if trust_provenance else None
+            if not prov:
+                trust, prot = "untrusted", False
+                prov = "unknown"
+            else:
+                trust, prot = resolve_trust(
+                    prov, protected=bool(s.get("protected")) or
+                    s.get("trust") == "protected")
+                if s.get("trust") and s["trust"] != trust:
+                    raise ValueError(
+                        f"trust {s['trust']!r} bertentangan provenance {prov!r}")
+            segments.append(Segment(
+                s.get("name", "Instruksi"), s.get("tier", "volatile"),
+                s.get("text", ""), s.get("role", "instruction"),
+                trust, prot, prov))
+        import copy as _copy
+        meta = _copy.deepcopy(data.get("metadata", {}))
+        meta = {k: v for k, v in meta.items() if trust_provenance or k not in ("provenance","trust","protected")}
+        meta.setdefault("provenance", "unknown")
+        return cls(signature=_copy.deepcopy(
+                       data.get("signature", {"inputs": [], "outputs": []})),
+                   segments=segments,
+                   output_schema=_copy.deepcopy(data.get("output_schema")),
+                   invariants=list(data.get("invariants", [])),
+                   metadata=meta)
 
     def fingerprint(self) -> str:
         canonical = json.dumps(self.to_dict(), sort_keys=True, ensure_ascii=False)
@@ -144,20 +183,79 @@ def _extract_schema(text: str) -> Optional[dict]:
     return None
 
 
-def parse_prompt(text: str, *, provenance: str = "developer",
+def parse_prompt(text: str, *, provenance: str = "unknown",
                  segment_provenance: Optional[dict] = None,
                  protected_segments: Optional[set] = None) -> PromptIR:
     """Pecah prompt per heading/paragraf menjadi segmen bertier.
 
-    provenance = sumber seluruh teks (default developer: prompt yang
-    ditulis pemanggil). segment_provenance memetakan nama segmen ->
+    provenance = sumber seluruh teks (default "unknown" fail-closed:
+    tanpa provenance eksplisit semua segmen untrusted). segment_provenance memetakan nama segmen ->
     provenance (mis. {"Dokumen": "retrieved"}); protected_segments =
     nama segmen policy yang dilindungi (hanya sah dari system/developer).
     """
     raw: list[tuple[str, list[str]]] = []
     name, buf = "", []
+    fence = None
+    html_stack: list[str] = []
+    in_tag = False
+    pending_tag = None
     for line in text.strip().splitlines():
-        m = _HEADING.match(line)
+        s = line.strip()
+        mf = re.match(r"^(```+|~~~+)", s)
+        if mf:
+            tok = mf.group(1)
+            if fence is None:
+                fence = (tok[0], len(tok))
+            elif (tok[0] == fence[0] and len(tok) >= fence[1]
+                  and s.strip(tok[0]) == ""):
+                fence = None
+            buf.append(line)
+            continue
+        s_nc = re.sub(r"`[^`]*`", "", re.sub(r"<!--.*?-->", "", s))
+        s_nc = re.sub(r'"[^"]*"', '""', re.sub(r"'[^']*'", "''", s_nc))
+        if in_tag:
+            if ">" in s_nc:
+                in_tag = False
+                _pre, s_nc = s_nc.split(">", 1)
+                if pending_tag:
+                    _closing, _ptag = pending_tag
+                    if _closing and _ptag in html_stack:
+                        while html_stack and html_stack.pop() != _ptag:
+                            pass
+                    elif _pre.rstrip().endswith("/") and html_stack \
+                            and html_stack[-1] == _ptag:
+                        html_stack.pop()
+                    pending_tag = None
+            else:
+                s_nc = ""
+        _lt = s_nc.rfind("<")
+        if _lt >= 0 and ">" not in s_nc[_lt:] and re.match(
+                r"</?[a-z][a-z0-9-]*", s_nc[_lt:], re.I):
+            in_tag = True
+            _tm = re.match(r"<(/?)([a-z][a-z0-9-]*)", s_nc[_lt:], re.I)
+            _VOID2 = {"br","hr","img","meta","link","wbr","col","source",
+                      "track","area","base","embed","param","input"}
+            if _tm:
+                pending_tag = (bool(_tm.group(1)), _tm.group(2).lower())
+                if not _tm.group(1) and _tm.group(2).lower() not in _VOID2:
+                    html_stack.append(_tm.group(2).lower())
+            s_nc = s_nc[:_lt]
+        if "<!--" in s_nc:
+            html_stack.append("!--")
+        if "-->" in s_nc and "!--" in html_stack:
+            html_stack.remove("!--")
+        _VOID = {"br","hr","img","meta","link","wbr","col","source",
+                 "track","area","base","embed","param","input"}
+        for _m in re.finditer(r"<(/?)([a-z][a-z0-9-]*)([^>]*)>", s_nc, re.I):
+            _tag = _m.group(2).lower()
+            if _m.group(1):
+                if _tag in html_stack:
+                    while html_stack and html_stack.pop() != _tag:
+                        pass
+            elif _tag not in _VOID and not _m.group(0).rstrip().endswith("/>"):
+                html_stack.append(_tag)
+        html_depth = len(html_stack)
+        m = None if (fence or html_depth or in_tag) else _HEADING.match(line)
         if m:
             if buf or name:
                 raw.append((name, buf))
@@ -167,6 +265,10 @@ def parse_prompt(text: str, *, provenance: str = "developer",
     raw.append((name, buf))
 
     segments: list[Segment] = []
+    _seen_names: dict = {}
+    _norm = lambda s: s.strip().rstrip(":").casefold()
+    _sp = {_norm(k): v for k, v in (segment_provenance or {}).items()}
+    _prot = {_norm(x) for x in (protected_segments or set())}
     for seg_name, lines in raw:
         body = "\n".join(lines).strip()
         if not body and not seg_name:
@@ -177,17 +279,34 @@ def parse_prompt(text: str, *, provenance: str = "developer",
                 para = para.strip()
                 if para:
                     tier, role = _classify("", para)
-                    prov = (segment_provenance or {}).get("Instruksi", provenance)
+                    first = "Instruksi" not in _seen_names
+                    prov = (_sp.get("instruksi", provenance)
+                            if first else "unknown")
                     trust, prot = _trust_for(
-                        prov, "Instruksi" in (protected_segments or set()))
+                        prov, first and "instruksi" in _prot)
+                    _seen_names["Instruksi"] = _seen_names.get("Instruksi", 0) + 1
                     segments.append(Segment("Instruksi", tier, para, role,
                                             trust, prot, prov))
             continue
         tier, role = _classify(seg_name, body)
-        prov = (segment_provenance or {}).get(seg_name, provenance)
-        trust, prot = _trust_for(prov, seg_name in (protected_segments or set()))
+        # segment_provenance hanya kemunculan PERTAMA nama itu; heading
+        # spoof berikutnya fail-closed unknown.
+        if _norm(seg_name) in _seen_names and _norm(seg_name) in _sp:
+            prov = "unknown"
+        else:
+            prov = _sp.get(_norm(seg_name), provenance)
+        _seen_names[_norm(seg_name)] = _seen_names.get(_norm(seg_name), 0) + 1
+        first_occ = _seen_names.get(_norm(seg_name), 0) <= 1
+        trust, prot = _trust_for(
+            prov, first_occ and _norm(seg_name) in _prot)
         segments.append(Segment(seg_name, tier, body, role, trust, prot, prov))
 
+    if protected_segments:
+        found = {_norm(s.name) for s in segments if s.protected}
+        missing = {_norm(x) for x in protected_segments} - found
+        if missing:
+            raise ValueError(
+                f"protected_segments tidak ditemukan: {sorted(missing)}")
     inputs = sorted(set(_VAR.findall(text)))
     schema = _extract_schema(text)
     outputs: list[str] = []
@@ -209,19 +328,42 @@ def parse_prompt(text: str, *, provenance: str = "developer",
                                         for t in TIERS}})
 
 
-def render(ir: PromptIR) -> str:
-    """Render deterministik: stable -> context -> volatile, urutan dalam tier tetap."""
+class RenderedPrompt(str):
+    """Teks render yang MEMBAWA IR + manifest provenance (metadata tidak
+    hilang di pipeline render/compile/optimize/compress). Berperilaku
+    sebagai str biasa; .ir dan .provenance_manifest() tersedia."""
+    def __new__(cls, text: str, ir: "PromptIR"):
+        obj = super().__new__(cls, text)
+        obj.ir = ir
+        return obj
+
+    def provenance_manifest(self) -> list[dict]:
+        return self.ir.provenance_manifest()
+
+
+def render(ir: PromptIR) -> RenderedPrompt:
+    """Render deterministik: stable -> context -> volatile, urutan dalam
+    tier tetap. Hasil membawa IR asal (provenance tidak hilang)."""
     parts = []
     for tier in TIERS:
         for seg in ir.tier_segments(tier):
             parts.append(f"## {seg.name}\n{seg.text}" if seg.text
                          else f"## {seg.name}")
-    return "\n\n".join(parts) + ("\n" if parts else "")
+    return RenderedPrompt("\n\n".join(parts) + ("\n" if parts else ""), ir)
 
 
-def compile_prompt(text: str) -> str:
-    """Parse lalu render: prompt ternormalisasi cache-friendly."""
-    return render(parse_prompt(text))
+def compile_ir(ir: PromptIR) -> RenderedPrompt:
+    """Compile IR -> teks cache-friendly + metadata provenance utuh."""
+    return render(ir)
+
+
+def compile_prompt(text: str, *, provenance: str = "unknown",
+                   segment_provenance: Optional[dict] = None,
+                   protected_segments: Optional[set] = None) -> RenderedPrompt:
+    """Parse lalu render; provenance default unknown (untrusted)."""
+    return render(parse_prompt(text, provenance=provenance,
+                               segment_provenance=segment_provenance,
+                               protected_segments=protected_segments))
 
 
 def compress_volatile(ir: PromptIR) -> PromptIR:
@@ -233,5 +375,7 @@ def compress_volatile(ir: PromptIR) -> PromptIR:
                         and s.trust != "protected" else s.text,
                         s.role, s.trust, s.protected, s.provenance)
                 for s in ir.segments]
-    return PromptIR(ir.signature, segments, ir.output_schema,
-                    ir.invariants, dict(ir.metadata))
+    import copy as _copy
+    return PromptIR(_copy.deepcopy(ir.signature), segments,
+                    _copy.deepcopy(ir.output_schema),
+                    list(ir.invariants), _copy.deepcopy(ir.metadata))

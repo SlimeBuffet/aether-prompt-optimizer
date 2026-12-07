@@ -36,13 +36,18 @@ def split_segments(text: str) -> list[str]:
 
 @dataclass
 class CacheOrderResult:
-    reordered: str
+    reordered: object  # str, atau RenderedPrompt bila masukan IR
     stable: list[str]
     dynamic: list[str]
     stable_tokens: int
     dynamic_tokens: int
     stable_ratio: float
     moved: int
+    ir: object = None
+
+    @property
+    def provenance_manifest(self):
+        return self.ir.provenance_manifest() if self.ir is not None else None
 
     def to_dict(self):
         return {"reordered": self.reordered, "stable_segments": len(self.stable),
@@ -50,7 +55,26 @@ class CacheOrderResult:
                 "stable_tokens": self.stable_tokens, "dynamic_tokens": self.dynamic_tokens,
                 "stable_ratio": self.stable_ratio, "moved_segments": self.moved}
 
-def cache_order(text: str, dynamic_header: str = "## Konteks Dinamis (per-request)") -> CacheOrderResult:
+def cache_order(text, dynamic_header: str = "## Konteks Dinamis (per-request)") -> CacheOrderResult:
+    # Masukan IR/RenderedPrompt: urutkan segmen, metadata provenance utuh.
+    _ir = getattr(text, "ir", None) or (
+        text if hasattr(text, "segments") else None)
+    if _ir is not None:
+        from .ir import PromptIR, render
+        import copy as _copy
+        ordered = _copy.deepcopy(
+            [s for s in _ir.segments if s.tier in ("stable", "context")]
+            + [s for s in _ir.segments if s.tier == "volatile"])
+        new_ir = PromptIR(_copy.deepcopy(_ir.signature), ordered,
+                          _copy.deepcopy(_ir.output_schema),
+                          list(_ir.invariants), _copy.deepcopy(_ir.metadata))
+        stable = [s.text for s in ordered if s.tier != "volatile"]
+        dynamic = [s.text for s in ordered if s.tier == "volatile"]
+        st = estimate_tokens("\n\n".join(stable))
+        dt = estimate_tokens("\n\n".join(dynamic))
+        return CacheOrderResult(
+            render(new_ir), stable, dynamic, st, dt,
+            round(st / (st + dt), 3) if st + dt else 1.0, 0, ir=new_ir)
     segs = split_segments(text)
     stable = [s for s in segs if classify_segment(s) == "stable"]
     dynamic = [s for s in segs if classify_segment(s) == "dynamic"]

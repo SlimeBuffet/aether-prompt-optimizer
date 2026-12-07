@@ -1,7 +1,7 @@
 """CLI: lint, optimize, compress, cache-order, template, eval, batch,
 ir, route, pareto, security, registry, adapters."""
 from __future__ import annotations
-import argparse, json, sys
+import argparse, json, os, sys
 from pathlib import Path
 from .lint import lint_prompt, format_lint
 from .compress import compress_prompt
@@ -68,6 +68,9 @@ def build_parser() -> argparse.ArgumentParser:
     common(sp)
     sp.add_argument("--render", action="store_true",
                     help="keluarkan prompt ternormalisasi stable->context->volatile")
+    sp.add_argument("--provenance", default="unknown",
+                    help="provenance eksplisit (default unknown=untrusted; "
+                         "system/developer hanya bila benar sumbernya)")
     sp.add_argument("--compress-volatile", action="store_true",
                     help="kompresi hanya tier volatile sebelum render")
     sp = sub.add_parser("route", help="profil tugas -> rekomendasi teknik + konflik")
@@ -109,6 +112,10 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.cmd == "lint":
+            import math as _math
+            if not _math.isfinite(args.min_score):
+                print("min-score harus finite", file=sys.stderr)
+                return 2
             r = lint_prompt(_read(args))
             _emit(r.to_dict(), args.json, format_lint(r))
             return 1 if r.score < args.min_score else 0
@@ -119,7 +126,7 @@ def main(argv=None) -> int:
                      f"lint={r.best.lint_score} token~{r.best.tokens}\n\n--- PROMPT TEROPTIMASI ---\n"
                      + r.best_prompt)
             _emit(r.to_dict(), args.json, human)
-            return 0
+            return 0 if r.releasable else 1
         if args.cmd == "compress":
             r = compress_prompt(_read(args))
             human = (f"Token ~{r.tokens_before} -> ~{r.tokens_after} "
@@ -185,7 +192,7 @@ def main(argv=None) -> int:
                                           pool, args.task, k=args.k))
             return 0
         if args.cmd == "ir":
-            ir = parse_prompt(_read(args))
+            ir = parse_prompt(_read(args), provenance=args.provenance)
             if args.compress_volatile:
                 ir = compress_volatile(ir)
             if args.render and not args.json:
@@ -211,13 +218,14 @@ def main(argv=None) -> int:
         if args.cmd == "pareto":
             if args.candidates:
                 raw = json.loads(Path(args.candidates).read_text(encoding="utf-8"))
-                cands = [Candidate(c["name"], c["scores"]) for c in raw]
+                cands = [Candidate(c["name"], c["scores"],
+                                   prompt=c.get("prompt")) for c in raw]
             elif args.files:
                 cands = []
                 for f in args.files:
                     cand = score_prompt_6d(Path(f).read_text(encoding="utf-8"))
-                    cand.name = Path(f).name
-                    cands.append(cand)
+                    cands.append(Candidate(f, cand.scores,
+                                           cand.prompt, cand.score_records))
             else:
                 print("Berikan berkas prompt atau --candidates JSON.", file=sys.stderr)
                 return 2
@@ -249,7 +257,7 @@ def main(argv=None) -> int:
             _emit(r, args.json, human)
             return 0
         if args.cmd == "registry":
-            reg = PromptRegistry(args.db)
+            reg = PromptRegistry(args.db, integrity_key=os.environ.get("AETHER_REGISTRY_KEY") or None)
             if args.reg_cmd == "publish":
                 text = args.text if args.text else Path(args.file).read_text(encoding="utf-8")
                 rel = reg.publish(args.name, text, version=args.version,
@@ -280,10 +288,10 @@ def main(argv=None) -> int:
                       else "\n".join(problems))
                 return 0 if not problems else 1
             return 0
-    except FileNotFoundError as e:
+    except OSError as e:
         print(f"Berkas tidak ditemukan: {e.filename}", file=sys.stderr)
         return 2
-    except (ValueError, KeyError, json.JSONDecodeError) as e:
+    except (ValueError, KeyError, TypeError, AttributeError, json.JSONDecodeError) as e:
         print(f"Masukan tidak valid: {e}", file=sys.stderr)
         return 2
     return 0

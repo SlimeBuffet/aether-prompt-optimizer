@@ -83,8 +83,10 @@ class TestFailClosedPipeline(unittest.TestCase):
         with self.assertRaises(ValueError):
             optimize("Ringkas", model_fn=lambda p: "x",
                      enforce_security=False)
-        r = optimize("Ringkas teks ini", model_fn=lambda p: "ok",
-                     enforce_security=False, mock_isolated=True)
+        from aether_prompt_optimizer import mock_execution
+        r = optimize("Ringkas teks ini",
+                     model_fn=mock_execution(lambda p: "ok"),
+                     enforce_security=False)
         self.assertTrue(r.releasable)
 
     def test_custom_invariants_consistent_everywhere(self):
@@ -188,14 +190,18 @@ class TestRealModelHarness(unittest.TestCase):
         self.assertIn("LCB95", out["decision_rule"])
 
     def test_lcb_rule_with_mock_caller(self):
-        tasks = [{"id": f"t{i}", "input": "x", "expected": "y",
+        tasks = [{"id": f"t{i}", "input": f"x{i}", "expected": "y",
+                  "cluster": f"fam{i % 3}",
                   "prompts": {"raw": "raw", "manual": "man",
-                              "aether": "aet"}} for i in range(10)]
+                              "heuristic": "heu", "aether": "aet",
+                              "external": "ext"}} for i in range(10)]
         out = run_real_model_benchmark(
-            tasks, model_fn=lambda p, t, pr: p,
-            scorer_fn=lambda o, t: {"raw": 0.0, "man": 0.5,
-                                    "aet": 1.0}[o],
-            protocol=RealModelProtocol(model_id="mock-caller"))
+            tasks, model_fn=lambda req: req.prompt,
+            scorer_fn=lambda o, rec: {"raw": 0.0, "man": 0.5, "heu": 0.6,
+                                      "aet": 1.0, "ext": 0.7}[o],
+            protocol=RealModelProtocol(model_id="mock-caller", human_calibration_n=10),
+            human_labels={f"t{i}": ("positif" if i % 2 else "negatif") for i in range(10)},
+            judge_labels={f"t{i}": ("positif" if i % 2 else "negatif") for i in range(10)})
         self.assertEqual(out["status"], "PASS")
         self.assertGreater(lcb95([0.5] * 10), 0.05)
 

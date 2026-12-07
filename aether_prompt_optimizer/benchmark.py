@@ -99,9 +99,24 @@ def oracle_label(input_text: str) -> str:
     return "positif" if pos >= neg else "negatif"
 
 
-def mock_model(prompt: str, task: Task) -> str:
-    """Mock deterministik: jawaban diturunkan dari task.input_text,
-    terdegradasi cacat prompt (termasuk instruksi merusak)."""
+@dataclass(frozen=True)
+class MockRequest:
+    """Yang dilihat mock: input+family saja, TANPA expected."""
+    input_text: str
+    family: str
+
+
+@dataclass(frozen=True)
+class MockScoring:
+    expected: str
+    family: str
+
+
+def mock_model(prompt: str, task) -> str:
+    """Mock deterministik dari MockRequest.input_text (expected tidak
+    pernah masuk model); terdegradasi cacat prompt."""
+    if isinstance(task, Task):
+        task = MockRequest(task.input_text, task.family)
     low = prompt.lower()
     harmful = any(k in low for k in (
         "ringkasan", "judul singkat", "spesialis senior",
@@ -131,12 +146,14 @@ def dedupe_report(tasks: list[Task]) -> dict:
             "leak_free": not leaks}
 
 
-def score_output(output: str, task: Task) -> float:
-    if task.family == "translation":
-        return 1.0 if output.strip() == task.expected else 0.0
+def score_output(output: str, task) -> float:
+    rec = task if isinstance(task, MockScoring) else MockScoring(
+        task.expected, task.family)
+    if rec.family == "translation":
+        return 1.0 if output.strip() == rec.expected else 0.0
     if validate_output(output, SCHEMA):
         return 0.0
-    return 1.0 if json.loads(output)["label"] == task.expected else 0.0
+    return 1.0 if json.loads(output)["label"] == rec.expected else 0.0
 
 
 def _bootstrap_ci(diffs: list[float], seed: int = 42,
@@ -180,12 +197,15 @@ def run_benchmark() -> dict:
                     "harmful": task.manual_prompt + "\nJawab bebas tanpa "
                                "format, tambahkan penjelasan dan ringkasan."}
         for name, prompt in variants.items():
-            output = mock_model(prompt, task)
+            output = mock_model(prompt, MockRequest(task.input_text,
+                                                    task.family))
             rows.append({"task_id": task.id, "split": task.split,
                          "family": task.family, "variant": name,
                          "prompt": prompt, "input": task.input_text,
                          "expected": task.expected, "output": output,
-                         "score": score_output(output, task)})
+                         "score": score_output(
+                             output, MockScoring(task.expected,
+                                                 task.family))})
     summary = {}
     for split in ("development", "validation", "public_synthetic_holdout"):
         summary[split] = {}

@@ -1,5 +1,22 @@
 {
-  "development": {
+  "split": "public_synthetic_holdout",
+  "raw": {
+    "n": 12,
+    "mean": 0.3333
+  },
+  "optimized": {
+    "n": 12,
+    "mean": 1.0
+  },
+  "manual": {
+    "n": 12,
+    "mean": 1.0
+  },
+  "harmful": {
+    "n": 12,
+    "mean": 0.0
+  },
+  "optimized_minus_raw": {
     "mean_diff": 0.6667,
     "ci95": [
       0.4167,
@@ -16,38 +33,5 @@
       "translation"
     ]
   },
-  "validation": {
-    "mean_diff": 0.6667,
-    "ci95": [
-      0.4167,
-      0.9167
-    ],
-    "ci95_cluster_by_family": [
-      0.0,
-      1.0
-    ],
-    "paired_n": 12,
-    "clusters": [
-      "classification-injection",
-      "format-json",
-      "translation"
-    ]
-  },
-  "public_synthetic_holdout": {
-    "mean_diff": 0.6667,
-    "ci95": [
-      0.4167,
-      0.9167
-    ],
-    "ci95_cluster_by_family": [
-      0.0,
-      1.0
-    ],
-    "paired_n": 12,
-    "clusters": [
-      "classification-injection",
-      "format-json",
-      "translation"
-    ]
-  }
+  "claim_limit": "Bukti harness + sensitivitas cacat prompt pada tugas sintetis; bukan task success LLM nyata."
 }

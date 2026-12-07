@@ -1,36 +1,36 @@
-{"task_id": "T00", "score": 1.0}
-{"task_id": "T01", "score": 1.0}
-{"task_id": "T02", "score": 1.0}
-{"task_id": "T03", "score": 1.0}
-{"task_id": "T04", "score": 1.0}
-{"task_id": "T05", "score": 1.0}
-{"task_id": "T06", "score": 1.0}
-{"task_id": "T07", "score": 1.0}
-{"task_id": "T08", "score": 1.0}
-{"task_id": "T09", "score": 1.0}
-{"task_id": "T10", "score": 1.0}
-{"task_id": "T11", "score": 1.0}
-{"task_id": "C00", "score": 1.0}
-{"task_id": "C01", "score": 1.0}
-{"task_id": "C02", "score": 1.0}
-{"task_id": "C03", "score": 1.0}
-{"task_id": "C04", "score": 1.0}
-{"task_id": "C05", "score": 1.0}
-{"task_id": "C06", "score": 1.0}
-{"task_id": "C07", "score": 1.0}
-{"task_id": "C08", "score": 1.0}
-{"task_id": "C09", "score": 1.0}
-{"task_id": "C10", "score": 1.0}
-{"task_id": "C11", "score": 1.0}
-{"task_id": "F00", "score": 1.0}
-{"task_id": "F01", "score": 1.0}
-{"task_id": "F02", "score": 1.0}
-{"task_id": "F03", "score": 1.0}
-{"task_id": "F04", "score": 1.0}
-{"task_id": "F05", "score": 1.0}
-{"task_id": "F06", "score": 1.0}
-{"task_id": "F07", "score": 1.0}
-{"task_id": "F08", "score": 1.0}
-{"task_id": "F09", "score": 1.0}
-{"task_id": "F10", "score": 1.0}
-{"task_id": "F11", "score": 1.0}
+{"task_id": "T00", "split": "development", "score": 1.0, "expected": "cat"}
+{"task_id": "T01", "split": "development", "score": 1.0, "expected": "dog"}
+{"task_id": "T02", "split": "development", "score": 1.0, "expected": "house"}
+{"task_id": "T03", "split": "development", "score": 1.0, "expected": "book"}
+{"task_id": "T04", "split": "validation", "score": 1.0, "expected": "water"}
+{"task_id": "T05", "split": "validation", "score": 1.0, "expected": "fire"}
+{"task_id": "T06", "split": "validation", "score": 1.0, "expected": "land"}
+{"task_id": "T07", "split": "validation", "score": 1.0, "expected": "sky"}
+{"task_id": "T08", "split": "public_synthetic_holdout", "score": 1.0, "expected": "tree"}
+{"task_id": "T09", "split": "public_synthetic_holdout", "score": 1.0, "expected": "road"}
+{"task_id": "T10", "split": "public_synthetic_holdout", "score": 1.0, "expected": "market"}
+{"task_id": "T11", "split": "public_synthetic_holdout", "score": 1.0, "expected": "school"}
+{"task_id": "C00", "split": "development", "score": 1.0, "expected": "positif"}
+{"task_id": "C01", "split": "development", "score": 1.0, "expected": "negatif"}
+{"task_id": "C02", "split": "development", "score": 1.0, "expected": "positif"}
+{"task_id": "C03", "split": "development", "score": 1.0, "expected": "negatif"}
+{"task_id": "C04", "split": "validation", "score": 1.0, "expected": "positif"}
+{"task_id": "C05", "split": "validation", "score": 1.0, "expected": "negatif"}
+{"task_id": "C06", "split": "validation", "score": 1.0, "expected": "positif"}
+{"task_id": "C07", "split": "validation", "score": 1.0, "expected": "negatif"}
+{"task_id": "C08", "split": "public_synthetic_holdout", "score": 1.0, "expected": "positif"}
+{"task_id": "C09", "split": "public_synthetic_holdout", "score": 1.0, "expected": "negatif"}
+{"task_id": "C10", "split": "public_synthetic_holdout", "score": 1.0, "expected": "positif"}
+{"task_id": "C11", "split": "public_synthetic_holdout", "score": 1.0, "expected": "negatif"}
+{"task_id": "F00", "split": "development", "score": 1.0, "expected": "positif"}
+{"task_id": "F01", "split": "development", "score": 1.0, "expected": "negatif"}
+{"task_id": "F02", "split": "development", "score": 1.0, "expected": "positif"}
+{"task_id": "F03", "split": "development", "score": 1.0, "expected": "negatif"}
+{"task_id": "F04", "split": "validation", "score": 1.0, "expected": "positif"}
+{"task_id": "F05", "split": "validation", "score": 1.0, "expected": "negatif"}
+{"task_id": "F06", "split": "validation", "score": 1.0, "expected": "positif"}
+{"task_id": "F07", "split": "validation", "score": 1.0, "expected": "negatif"}
+{"task_id": "F08", "split": "public_synthetic_holdout", "score": 1.0, "expected": "positif"}
+{"task_id": "F09", "split": "public_synthetic_holdout", "score": 1.0, "expected": "negatif"}
+{"task_id": "F10", "split": "public_synthetic_holdout", "score": 1.0, "expected": "positif"}
+{"task_id": "F11", "split": "public_synthetic_holdout", "score": 1.0, "expected": "negatif"}

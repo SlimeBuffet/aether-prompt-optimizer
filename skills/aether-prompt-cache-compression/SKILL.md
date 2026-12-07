@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-cache-compression
 description: "Prompt cache-friendly dan kompresi token: tier stable/context/volatile, prefix stabil untuk prefix cache (vLLM APC/SGLang RadixAttention), estimasi cache hit batch, kompresi aman hanya tier volatile. Pakai saat prompt dipanggil berulang, biaya/latensi token penting, atau konteks panjang perlu dihemat."
-version: 1.2.0
+version: 1.3.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -57,10 +57,14 @@ token toolkit heuristik relatif, bukan tokenizer model; angka cache hit
 adalah estimasi blok/radix, bukan pengukuran provider — verifikasi di
 metrik provider untuk keputusan biaya produksi.
 
-## Cycle 001 (v1.2.0)
+## Cycle 001
 
 Optimizer adalah heuristik deterministik, bukan GEPA/DSPy/TextGrad/PromptWizard. Baseline+kandidat wajib lulus release gate fail-closed; prompt non-releasable tidak boleh diterbitkan. Benchmark pilot-001 sintetis bukan bukti LLM nyata. Lihat `repo/benchmarks/pilot-001/` dan `repo/docs/PROVENANCE.md`.
 
-## Cycle 002 (v1.2.0)
+## Cycle 002
 
 Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum model; skor dipisah sumbernya; optimize(strategy=, budget=); Public Synthetic Holdout; harness LLM nyata BLOCKED tanpa akses model.
+
+## Cycle 003 (v1.3.0)
+
+Default provenance unknown/trust untrusted; protected hanya system/developer eksplisit; metadata IR utuh sepanjang pipeline; effective policy hash mencakup custom invariants; mock hanya via MockExecution interface; ModelRequest terpisah ScoringRecord; coverage benchmark identik; Level 2 LLM nyata BLOCKED tanpa akses model.

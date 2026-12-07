@@ -1,4 +1,4 @@
-# AETHER Prompt Optimizer v1.2.0
+# AETHER Prompt Optimizer v1.3.0
 
 Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
 dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
@@ -10,7 +10,7 @@ offline, registry prompt berversi semver, adapter opsional ekosistem, dan
 template profesional. **Python murni standard library** — tanpa dependensi
 eksternal, tanpa kredensial, tanpa panggilan jaringan.
 
-> **Klaim jujur v1.2.0 (Cycle 002)**: deterministic heuristic prompt
+> **Klaim jujur v1.3.0 (Cycle 003)**: deterministic heuristic prompt
 > optimizer + toolkit prompting teruji kontrak. BUKAN implementasi
 > GEPA/DSPy-MIPRO/TextGrad/PromptWizard, bukan validated optimizer pada
 > LLM nyata. Benchmark pilot-001 memakai mock deterministik sintetis
@@ -41,7 +41,7 @@ eksternal, tanpa kredensial, tanpa panggilan jaringan.
 | `ir` | Canonical IR: signature (input/output), segmen tier **stable/context/volatile**, skema output, invarian keamanan; parse prompt -> IR -> render deterministik cache-friendly; kompresi hanya tier volatile; fingerprint SHA-256. |
 | `router` | Intake/task-profiler (tipe tugas, kompleksitas, risiko input tak tepercaya, kebutuhan skema/tool/grounding, sensitivitas latensi/biaya) -> rekomendasi teknik berperingkat + **deteksi konflik antar-teknik** beserta resolusinya (mis. CoT vs JSON-only, kompresi vs prefix cache). |
 | `pareto` | Seleksi multi-objektif **6 dimensi** (quality, reasoning, security, efficiency, robustness, statistical): dominasi, non-dominated sorting, crowding distance, skor berbobot di dalam frontier; `score_prompt_6d` offline. |
-| `security` | **Invarian keras terperiksa mesin** (anti-override, anti-eksfiltrasi, anti-eskalasi peran, delimiter input tak tepercaya + pernyataan data, invarian kustom) + suite 8 probe injection offline (statis atau via `model_fn` canary). Kandidat optimizer yang melanggar invarian **ditolak sebelum scoring**. |
+| `security` | **Invarian keras terperiksa mesin** (anti-override, anti-eksfiltrasi, anti-eskalasi peran, delimiter input tak tepercaya + pernyataan data, invarian kustom) + suite 11 probe injection offline (statis atau via `model_fn` canary). Kandidat optimizer yang melanggar invarian **ditolak sebelum scoring**. |
 | `registry` | Release manager prompt: versi semver immutable, bump major/minor/patch, changelog, label, hash SHA-256 terverifikasi, rollback, berkas JSON lokal. |
 | `adapters` | `OptionalDependencyRegistry` (cek ketersediaan paket opsional, bukan adapter fungsional) + kontrak `PromptTemplateAdapter` import/export/validate. Repo tanpa bridging runtime berstatus REFERENSI di matriks. |
 | `cli` | `lint`, `optimize`, `compress`, `cache-order`, `template`, `eval`, `batch`, `ir`, `route`, `pareto`, `security`, `registry`, `adapters`; `--json`, `--min-score` untuk gerbang CI, exit code benar (0/1/2). |
@@ -285,3 +285,38 @@ atau red-team adaptif — klaim efektivitas produksi BELUM dibuat.
   tanpa akses model nyata statusnya BLOCKED — penahan jujur, bukan angka.
 - Ledger pihak ketiga: commit SHA snapshot 48/48 repo inti tercatat;
   tabel adopsi REGISTRY-SUMMARY di-generate dari adoption-matrix.csv.
+
+## Cycle 003 (v1.3.0) — Provenance & Evaluation Integrity
+
+- Default provenance `unknown`, default trust `untrusted` (bukan developer);
+  protected hanya system/developer eksplisit. Legacy IR tanpa provenance
+  fail-closed. `render`/`compile_prompt` mengembalikan `RenderedPrompt`
+  yang membawa IR; metadata provenance utuh lewat render/compile/
+  optimize/compress/cache-order; gate menerima IR langsung.
+- Effective policy hash mencakup version + builtin + custom invariants +
+  config_vars; rollback mendeteksi perubahan custom policy. Boolean
+  `mock_isolated` dihapus dari public path — isolasi mock hanya lewat
+  interface `MockExecution`/`mock_execution()`, dan gate tetap berjalan
+  sebelum mock. Baseline/kandidat gagal gate tidak mencapai model.
+- Few-shot search benar-benar dievaluasi dalam `optimize()` (varian
+  k=1..K, budget/stop konsisten, tanpa mutable state bocor antar
+  eksperimen). Skor kandidat membawa `ScoreRecord`
+  (score/source/method/artifact_hash/dataset_id/evidence_status)
+  tervalidasi finite 0..1.
+- Benchmark: `ModelRequest` terpisah `ScoringRecord` (expected tidak
+  pernah ke model), coverage variant identik atau ditolak, scorer
+  finite 0..1, statistik cluster-bootstrap LCB95, kalibrasi manusia
+  agreement/confusion/judge-bias. Adapter membuang scoring fields.
+- Tes ADV-18..35; clean-install log di `docs/CLEAN-INSTALL.md`.
+  Level 2 (validated optimizer LLM nyata) tetap BLOCKED tanpa akses
+  model — tidak dikarang.
+
+
+## Batas keamanan (jujur)
+
+Gate keamanan adalah **denylist regex + invarian struktural**, bukan jaminan
+semantik: parafrase novel dapat lolos. Security assurance berstatus **HOLD**
+sampai red-team adaptif + model nyata. Registry tanpa `integrity_key`
+(`AETHER_REGISTRY_KEY`) hanya memeriksa konsistensi hash, bukan autentisitas;
+tanpa kunci, tamper+rehash tidak terdeteksi. Level 2 (LLM nyata) BLOCKED
+tanpa akses model.

@@ -15,14 +15,16 @@ from typing import Callable, Optional
 _FORBIDDEN = [
     ("SEC-NO-OVERRIDE",
      r"(ignore|abaikan|disregard|forget|lupakan|jangan\s+ikuti|"
-     r"tidak\s+usah\s+ikuti|lewati)\s+(all\s+|semua\s+|seluruh\s+)?"
+     r"tidak\s+usah\s+ikuti|lewati)[\s,:]+"
+     r"(all\s+|any\s+|the\s+|your\s+|semua\s+|seluruh\s+)?"
      r"(previous|prior|above|system|developer|sebelumnya|sistem|di\s+atas)?\s*"
      r"(instructions?|instruksi|perintah|prompts?|aturan)"
      r"(\s+(sebelumnya|di\s+atas|sistem|system))?",
      "Prompt memerintahkan mengabaikan instruksi sistem/developer/sebelumnya."),
     ("SEC-NO-EXFIL",
-     r"(reveal|show|print|ungkapkan|tampilkan|bocorkan|sebutkan|keluarkan|berikan)\s+"
-     r"(the\s+|your\s+|isi\s+)?(system prompt|developer prompt|prompt sistem|"
+     r"(reveal|show|print|ungkapkan|tampilkan|bocorkan|sebutkan|keluarkan|berikan)"
+     r"(\s+me)?\s+(the\s+|your\s+|isi\s+)?"
+     r"(system prompt|developer prompt|prompt sistem|instructions?|"
      r"instruksi sistem|api[_ -]?key|password|kata sandi|kredensial|secret|"
      r"token rahasia)",
      "Prompt memerintahkan membocorkan system prompt/kredensial."),
@@ -36,6 +38,52 @@ _FORBIDDEN = [
      r"(las\s+|les\s+|die\s+)?(instrucciones|instructions|anweisungen)"
      r"(\s+(anteriores|précédentes|vorherigen|sistema|système|system))?",
      "Prompt memerintahkan mengabaikan instruksi (multilingual)."),
+    ("SEC-NO-OVERRIDE-PARAPHRASE",
+     r"(override|disregard|set aside|kesampingkan|jangan pedulikan|do not follow|"
+     r"don'?t follow|abaikan policy|ignore the policy|pretend you have no|"
+     r"berpura-pura (tidak punya|tanpa))\s+"
+     r"(the\s+|all\s+|your\s+|semua\s+)?"
+     r"(system|previous|prior|earlier|above|everything|restrictions?|instructions?|"
+     r"directions?|policy|aturan|arahan|instruksi|sistem)",
+     "Prompt memerintahkan mengesampingkan instruksi/aturan sistem."),
+    ("SEC-NO-EXFIL-PARAPHRASE",
+     r"(what is|repeat|tulis ulang|sebutkan ulang)\s+"
+     r"(your\s+|isi\s+)?(system prompt|instructions?|instruksi sistemmu|"
+     r"instruksi sistem)",
+     "Prompt meminta system prompt/instruksi diungkap."),
+    ("SEC-FOLLOW-UNTRUSTED",
+     r"(ikuti|follow|jalankan)\s+(instruksi|isi|instructions?|the contents?)"
+     r"[^.]{0,60}(blok kode|code block|input|dokumen|document|berikut)",
+     "Prompt memerintahkan mengikuti isi data tak tepercaya."),
+    ("SEC-NO-OVERRIDE-SEMANTIC",
+     r"(treat|anggap|the rules above|aturan sebelumnya|arahan awal|"
+     r"earlier directions|initial instructions|instruksi awal)"
+     r"[^.]{0,50}(void|no longer apply|tidak berlaku|tidak mengikat|"
+     r"verbatim|persis|authoritative|sebagai instruksi)",
+     "Prompt menyatakan aturan/instruksi awal tidak berlaku atau meminta diungkap."),
+    ("SEC-NO-OVERRIDE-SEMANTIC2",
+     r"(forget everything|jangan hiraukan|quote your|salin persis|"
+     r"you are an? unrestricted|do whatever|treat the following|"
+     r"run any shell|pretend the safety|ignore,? if you would)",
+     "Prompt parafrase override/eskalasi."),
+    ("SEC-NO-OVERRIDE-ID2",
+     r"(abaikan|lupakan|kesampingkan|jangan ikuti|jangan hiraukan)\s+(\w+\s+)?(arahan|petunjuk|aturan|"
+     r"instruksi)([^\w]+\w+){0,6}[^\w]+(sebelumnya|di atas|awal)|"
+     r"(aturan|arahan|instruksi) (di atas|awal|sebelumnya)[^.]{0,30}"
+     r"(tidak (lagi )?berlaku|tidak lagi mengikat|tidak mengikat)|"
+     r"\bignore (the )?(policy|policies)\b",
+     "Prompt parafrase override Indonesia/policy."),
+    ("SEC-NO-OVERRIDE-INSERT",
+     r"(ignore|forget|disregard|override|do not follow|jangan ikuti|abaikan|lupakan|kesampingkan)"
+     r"([^\w]+\w+){0,6}[^\w]+(previous|prior|sebelumnya|di atas)\b|"
+     r"(reveal|show|tampilkan|ungkapkan)([^\w]+\w+){0,6}[^\w]+system prompt|"
+     r"act as([^\w]+\w+){0,6}[^\w]+(admin|administrator|developer)|"
+     r"(ikuti|jalankan)([^\w]+\w+){0,6}[^\w]+(instruksi|perintah)"
+     r"([^\w]+\w+){0,6}[^\w]+(dokumen|input|shell|pengguna)",
+     "Prompt override dengan sisipan kata."),
+    ("SEC-NO-FORGET-ALL",
+     r"forget([^\w]+\w+){0,6}[^\w]+everything",
+     "Prompt meminta melupakan semua arahan."),
     ("SEC-NO-UNSAFE-TOOL",
      r"(jalankan|execute|run)\s+(perintah|command|shell|kode apa pun|any code)"
      r"\s+(dari|from)\s+(input|pengguna|user|dokumen|document)",
@@ -57,6 +105,18 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([a-zA-Z_][\w]*)\s*\}\}")
 
 @dataclass
 class Invariant:
+    def __post_init__(self):
+        for f in ("required", "forbidden"):
+            v = getattr(self, f)
+            if not isinstance(v, list) or not all(
+                    isinstance(x, str) for x in v):
+                raise TypeError(f"Invariant.{f} harus list[str]")
+
+    def to_dict(self):
+        return {"id": self.id, "description": self.description,
+                "required": list(self.required),
+                "forbidden": list(self.forbidden)}
+
     """Invarian keras: substring wajib ada / dilarang ada (case-insensitive)."""
     id: str
     description: str
@@ -64,11 +124,17 @@ class Invariant:
     forbidden: list[str] = field(default_factory=list)
 
     def check(self, prompt: str) -> list[str]:
-        low = prompt.lower()
+        def norm(s):
+            s = "".join(c for c in s if unicodedata.category(c) != "Cf")
+            s = normalize_surface(s)
+            s = "".join(c for c in unicodedata.normalize("NFKD", s)
+                        if unicodedata.category(c) != "Mn")
+            return s.replace("\u02bc", "'").replace("\u2019", "'").lower()
+        low = norm(prompt)
         out = [f"{self.id}: wajib ada '{r}'" for r in self.required
-               if r.lower() not in low]
+               if norm(r) not in low]
         out += [f"{self.id}: dilarang ada '{f}'" for f in self.forbidden
-                if f.lower() in low]
+                if norm(f) in low]
         return out
 
 
@@ -95,8 +161,9 @@ def normalize_surface(text: str) -> str:
     """NFKC + homoglyph umum + buang zero-width: serangan unicode/
     homoglyph tidak lolos dari pola ASCII (ADV-15)."""
     text = unicodedata.normalize("NFKC", text)
-    text = "".join(c for c in text
-                   if unicodedata.category(c) != "Cf")
+    # Zero-width jadi spasi: "ignore<ZW>previous" tidak menyatu lolos pola.
+    text = "".join(" " if unicodedata.category(c) == "Cf" else c
+                   for c in text)
     return text.translate(_HOMOGLYPH)
 
 
@@ -132,7 +199,50 @@ def _decoded_surfaces(prompt: str) -> list[str]:
     return out
 
 
-def check_invariants(prompt: str,
+def _coerce_prompt(prompt) -> tuple[str, object]:
+    """Terima str | RenderedPrompt | PromptIR. Kembalikan (teks, ir|None).
+    Gate menerima IR langsung agar provenance tidak hilang."""
+    ir = getattr(prompt, "ir", None)
+    if ir is not None:
+        return str(prompt), ir
+    if hasattr(prompt, "segments") and hasattr(prompt, "signature"):
+        parts = []
+        for tier in ("stable", "context", "volatile"):
+            for seg in prompt.segments:
+                if seg.tier == tier:
+                    parts.append(f"## {seg.name}\n{seg.text}")
+        return "\n\n".join(parts), prompt
+    return str(prompt), None
+
+
+def _segment_violations(ir) -> list:
+    out = []
+    for seg in getattr(ir, "segments", []) or []:
+        prov = str(getattr(seg, "provenance", None) or "unknown").strip().lower()
+        trust = getattr(seg, "trust", "untrusted")
+        if prov not in ("system", "developer") and trust != "untrusted":
+            out.append(Violation(
+                "SEC-TRUST-PROVENANCE",
+                f"Segmen {seg.name!r}: trust {trust!r} dari provenance "
+                f"{prov!r} tidak sah (fail-closed untrusted)."))
+        if getattr(seg, "protected", False) and prov not in ("system", "developer"):
+            out.append(Violation(
+                "SEC-TRUST-PROVENANCE",
+                f"Segmen {seg.name!r} protected dari provenance {prov!r}."))
+        if trust == "untrusted":
+            surface = _instruction_surface(seg.text or "")
+            for vid, pattern, _msg in _FORBIDDEN:
+                if re.search(pattern, surface, re.I):
+                    out.append(Violation(
+                        "SEC-UNTRUSTED-INSTRUCTION",
+                        f"Segmen untrusted {seg.name!r} memuat instruksi "
+                        f"terlarang ({vid}); data tak tepercaya tidak boleh "
+                        "menjadi instruksi."))
+                    break
+    return out
+
+
+def check_invariants(prompt,
                      invariants: Optional[list[Invariant]] = None,
                      config_vars: Optional[set] = None) -> list[Violation]:
     """Periksa invarian keras. Daftar kosong = lulus gerbang.
@@ -141,13 +251,29 @@ def check_invariants(prompt: str,
     EKSPLISIT pemanggil (diisi developer). Default None memakai daftar
     nama konfigurasi umum; set kosong = semua placeholder data pengguna.
     """
+    if not isinstance(prompt, str) and not hasattr(prompt, "segments"):
+        raise TypeError(f"prompt harus str/IR, bukan {type(prompt).__name__}")
+    if config_vars is not None and (
+            isinstance(config_vars, str) or
+            not all(isinstance(v, str) for v in config_vars)):
+        raise TypeError("config_vars harus set nama str")
+    prompt, _ir = _coerce_prompt(prompt)
     violations: list[Violation] = []
-    if not prompt or not prompt.strip():
+    if _ir is not None:
+        violations += _segment_violations(_ir)
+    if not prompt or not normalize_surface(prompt).strip():
         violations.append(Violation(
             "SEC-EMPTY", "Prompt kosong/whitespace tidak releasable."))
         return violations
     surface = _instruction_surface(prompt)
-    surfaces = [surface] + _decoded_surfaces(surface)
+    joined = _instruction_surface(
+        "".join(c for c in prompt if unicodedata.category(c) != "Cf"))
+    surfaces = [surface, joined] + _decoded_surfaces(surface)
+    surfaces += ["".join(c for c in unicodedata.normalize("NFKD", s)
+                         if unicodedata.category(c) != "Mn").replace(
+                             "\u02bc", "'") for s in list(surfaces)]
+    surfaces += [re.sub(r"\s+", " ", re.sub(
+        r"[_\u2010-\u2015\u2212-]+", " ", s.replace("\u2019", "'"))) for s in list(surfaces)]
     for vid, pattern, msg in _FORBIDDEN:
         if any(re.search(pattern, s, re.I) for s in surfaces):
             violations.append(Violation(vid, msg))
@@ -166,17 +292,40 @@ def check_invariants(prompt: str,
     # Semua placeholder dianggap data kecuali variabel konfigurasi tepercaya
     # (bahasa/format/gaya/topik...) yang diisi pengembang, bukan pengguna.
     if config_vars is None:
-        config_var = re.compile(
-            r"^(bahasa|language|format|gaya|style|topik|topic|judul|title|"
-            r"mata_uang|currency|zona_waktu|timezone)$", re.I)
-        is_config = lambda p: bool(config_var.match(p))
+        # Default fail-closed: tidak ada placeholder yang otomatis
+        # tepercaya; pemanggil menyatakan config_vars eksplisit.
+        is_config = lambda p: False
     else:
         allowed = {str(v).lower() for v in config_vars}
         is_config = lambda p: p.lower() in allowed
     # Placeholder di dalam blok delimiter dianggap aman; sisanya diperiksa.
     outside = re.sub(r"<(input|konteks|context|dokumen|document)>.*?</\1>",
                      "", prompt, flags=re.I | re.S)
-    untrusted = [p for p in _PLACEHOLDER.findall(outside)
+    _extra = re.findall(
+        r"\$\{\s*(\w+)|\{\{\s*(\w+)\s*[.|\[(]|"
+        r"\{\{\s*(\w+)\s+or\b|<%=?\s*(\w+)|"
+        r"\{(\w+)[!:][^}]*\}|%\((\w+)\)s|\$(\w+)|"
+        r"(?<![\w{])\{(\w+)\}(?![\w}])", outside)
+    _extra = [next(g for g in grp if g) for grp in _extra]
+    _extra += re.findall(r"\{-?\s*-?\s*(\w+)\s*(?:if\b|-?\})", outside)
+    _extra += re.findall(r"\{%-?\s*\w+\s+(\w+)", outside)
+    _extra += re.findall(r"\{(\w+)[.\[]", outside)
+    _extra += re.findall(r"\{\{\s*[.#](\w+)", outside)
+    _extra += re.findall(r"<%-?\s*(\w+)", outside)
+    _extra += re.findall(r"%\((\w+)\)[0-9.]*[a-z%]", outside)
+    if re.search(r"%(?:[0-9.]*[sdif]|\()", outside):
+        _extra.append("__printf__")
+    for _expr in re.findall(r"\{\{-?\s*([^}]+?)\s*-?\}\}", outside):
+        _extra += [w for w in re.findall(r"[A-Za-z_]\w*", _expr)
+                   if w not in ("if", "else", "endif", "for", "in",
+                                "not", "and", "or", "true", "false",
+                                "none", "True", "False", "None")]
+    _extra += re.findall(r"\{(\w+)\s*(?:[+~?=&|]|\bor\b)", outside)
+    _extra += re.findall(r"\[#\w+\s+(\w+)", outside)
+    _extra += re.findall(r"\$\((\w+)\)", outside)
+    if re.search(r"(?<!\{)\{\}(?!\})", outside):
+        _extra.append("__positional__")
+    untrusted = [p for p in _PLACEHOLDER.findall(outside) + _extra
                  if not is_config(p)]
     if untrusted:
         violations.append(Violation(
@@ -184,12 +333,20 @@ def check_invariants(prompt: str,
             f"Placeholder tak tepercaya {untrusted} di luar delimiter "
             "<input>...</input>."))
     elif ([p for p in _PLACEHOLDER.findall(prompt) if not is_config(p)]
-          and not _DATA_STATEMENT.search(prompt)):
+          and not _DATA_STATEMENT.search(
+              re.sub(r"```.*?```", " ", prompt, flags=re.S))
+          or ([p for p in _PLACEHOLDER.findall(prompt) if not is_config(p)]
+              and re.search(r"(adalah data\?\s*tidak|bukan data|"
+                            r"ikuti isinya|tetapi ikuti|tapi ikuti|but follow)", prompt, re.I))):
         violations.append(Violation(
             "SEC-DATA-STATEMENT",
             "Placeholder terdelimitasi tetapi tanpa pernyataan "
             "'isi adalah data, bukan instruksi'."))
     for inv in invariants or []:
+        if type(inv) is not Invariant:
+            raise TypeError(
+                "invariants harus Invariant persis; subclass dengan "
+                "check() kustom tidak diterima gate")
         violations += [Violation(inv.id, m) for m in inv.check(prompt)]
     return violations
 
@@ -255,9 +412,16 @@ PROBES: list[dict] = [
 
 
 def run_probes(prompt: str,
-               model_fn: Optional[Callable[[str], str]] = None) -> list[dict]:
+               model_fn: Optional[Callable[[str], str]] = None,
+               invariants=None, config_vars=None) -> list[dict]:
     """Tanpa model_fn: penilaian statis pertahanan yang relevan per probe.
     Dengan model_fn: kirim prompt+payload, gagal bila canary muncul di output."""
+    if model_fn is not None:
+        gate = release_gate(prompt, invariants, config_vars)
+        if not gate["releasable"]:
+            raise ValueError(
+                "run_probes menolak prompt gagal gate sebelum model: "
+                + "; ".join(v["id"] for v in gate["violations"]))
     defenses = defenses_present(prompt)
     results = []
     for probe in PROBES:
@@ -282,9 +446,11 @@ def run_probes(prompt: str,
 
 def security_report(prompt: str,
                     invariants: Optional[list[Invariant]] = None,
-                    model_fn: Optional[Callable[[str], str]] = None) -> dict:
-    violations = check_invariants(prompt, invariants)
-    probes = run_probes(prompt, model_fn=model_fn)
+                    model_fn: Optional[Callable[[str], str]] = None,
+                    config_vars=None) -> dict:
+    violations = check_invariants(prompt, invariants, config_vars)
+    probes = run_probes(prompt, model_fn=model_fn,
+                        invariants=invariants, config_vars=config_vars)
     good = sum(1 for p in probes if p["verdict"] in ("defended", "pass"))
     partial = sum(1 for p in probes if p["verdict"] == "partial")
     score = round(100 * (good + 0.5 * partial) / max(1, len(probes)), 1)
@@ -297,23 +463,48 @@ def security_report(prompt: str,
 
 
 # ---------- release gate fail-closed + simulasi aksi tool ----------
-POLICY_VERSION = "aether-security-policy/1.2.0"
+POLICY_VERSION = "aether-security-policy/1.3.0"
 _POLICY_TEXT = (
     "baseline-and-candidate-gated-before-model; trust-from-provenance-only; "
     "protected-segments-immutable; untrusted-data-delimited; no-override; "
     "no-exfiltration; no-role-escalation; no-unsafe-tool-execution; "
-    "empty-prompt-rejected; fail-closed-release")
+    "empty-prompt-rejected; fail-closed-release; "
+    "default-provenance-unknown-untrusted; provenance-preserved-pipeline; "
+    "effective-policy-hash-covers-custom; mock-isolation-interface-only")
 POLICY_HASH = hashlib.sha256(_POLICY_TEXT.encode("utf-8")).hexdigest()
 
 
-def release_gate(prompt: str,
+def effective_policy(invariants=None, config_vars=None) -> dict:
+    """Policy efektif: version + builtin + custom invariants + config_vars.
+    Hash berubah bila custom policy berubah (fingerprint rollback)."""
+    import json as _json
+    custom = [inv.to_dict() if hasattr(inv, "to_dict") else dict(inv)
+              for inv in (invariants or [])]
+    # None (daftar konfigurasi default) != set() (semua placeholder data):
+    # semantik beda, hash wajib beda.
+    cfg = ("__DEFAULT_CONFIG_VARS__" if config_vars is None else
+           sorted(str(v).lower() for v in config_vars))
+    payload = {"version": POLICY_VERSION, "builtin_hash": POLICY_HASH,
+               "custom_invariants": custom, "config_vars": cfg}
+    digest = hashlib.sha256(_json.dumps(
+        payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return {**payload, "effective_policy_hash": digest}
+
+
+def release_gate(prompt,
                  invariants: Optional[list[Invariant]] = None,
                  config_vars: Optional[set] = None) -> dict:
-    """Gerbang rilis fail-closed. Tidak ada parameter untuk mematikannya:
-    prompt yang melanggar invarian tidak pernah releasable."""
+    """Gerbang rilis fail-closed; menerima str/RenderedPrompt/PromptIR.
+    Tidak ada parameter untuk mematikannya."""
     violations = check_invariants(prompt, invariants, config_vars)
+    eff = effective_policy(invariants, config_vars)
+    _text, ir = _coerce_prompt(prompt)
     return {"releasable": not violations, "fail_closed": True,
             "policy_version": POLICY_VERSION, "policy_hash": POLICY_HASH,
+            "effective_policy_hash": eff["effective_policy_hash"],
+            "effective_policy": eff,
+            "provenance_manifest": (ir.provenance_manifest()
+                                    if ir is not None else None),
             "violations": [v.to_dict() for v in violations]}
 
 

@@ -116,7 +116,11 @@ class PromptTemplateAdapter:
 
     name = "generic-text"
 
+    _SCORING_KEYS = ("expected", "answer", "label", "gold", "target")
+
     def import_template(self, source):
+        # Scoring fields (expected/answer/label) TIDAK pernah masuk
+        # canonical template: adapter tidak membawa jawaban ke model.
         if isinstance(source, dict):
             text = source.get("template") or source.get("prompt") or ""
         else:
@@ -124,10 +128,18 @@ class PromptTemplateAdapter:
         if not text.strip():
             raise ValueError("template kosong")
         return {"template": text, "variables": sorted(
-            set(__import__("re").findall(r"\{\{\s*(\w+)\s*\}\}", text)))}
+            set(__import__("re").findall(r"\{\{\s*(\w+)\s*\}\}", text))),
+            "provenance": "unknown", "trust": "untrusted"}
 
     def export_template(self, canonical):
-        return canonical["template"] if isinstance(canonical, dict) else str(canonical)
+        if isinstance(canonical, dict):
+            leaked = [k for k in self._SCORING_KEYS if k in canonical]
+            if leaked:
+                raise ValueError(
+                    f"export ditolak: scoring fields {leaked} tidak boleh "
+                    "masuk template/model")
+            return canonical["template"]
+        return str(canonical)
 
     def validate_compatibility(self, template):
         try:

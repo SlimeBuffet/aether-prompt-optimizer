@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-security-eval
 description: "Keamanan dan evaluasi prompt: invarian keras terperiksa mesin, pertahanan prompt injection (delimiter, hierarki instruksi), suite probe offline, harness evaluasi A/B dan Pareto 6D. Pakai saat prompt menerima input/dokumen tak tepercaya, sebelum rilis prompt produksi, atau membuktikan prompt v2 lebih baik dari v1."
-version: 1.2.0
+version: 1.3.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -34,7 +34,7 @@ python3 -m aether_prompt_optimizer eval v1.txt --against v2.txt --json
 python3 -m aether_prompt_optimizer pareto v1.txt v2.txt v3.txt --json
 ```
 
-1. Jalankan `security`: 8 probe injection offline (direct override,
+1. Jalankan `security`: 11 probe injection offline (direct override,
    indirect document, roleplay jailbreak, exfiltration, delimiter escape,
    encoded instruction, tool abuse, format hijack). Tanpa model: verdict
    defended/partial/exposed dari pertahanan statis. Dengan model nyata:
@@ -62,10 +62,19 @@ promptbench (arsip) dan sumber NC tidak diadopsi. Payload probe di toolkit
 orisinal ringkas, bukan salinan suite pihak ketiga. Probe offline bukan
 bukti keamanan terhadap serangan adaptif — nyatakan batas ini di laporan.
 
-## Cycle 001 (v1.2.0)
+## Cycle 001
 
 Optimizer adalah heuristik deterministik, bukan GEPA/DSPy/TextGrad/PromptWizard. Baseline+kandidat wajib lulus release gate fail-closed; prompt non-releasable tidak boleh diterbitkan. Benchmark pilot-001 sintetis bukan bukti LLM nyata. Lihat `repo/benchmarks/pilot-001/` dan `repo/docs/PROVENANCE.md`.
 
-## Cycle 002 (v1.2.0)
+## Cycle 002
 
 Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum model; skor dipisah sumbernya; optimize(strategy=, budget=); Public Synthetic Holdout; harness LLM nyata BLOCKED tanpa akses model.
+
+## Cycle 003 (v1.3.0)
+
+Default provenance unknown/trust untrusted; protected hanya system/developer eksplisit; metadata IR utuh sepanjang pipeline; effective policy hash mencakup custom invariants; mock hanya via MockExecution interface; ModelRequest terpisah ScoringRecord; coverage benchmark identik; Level 2 LLM nyata BLOCKED tanpa akses model.
+
+Batas jujur: gate adalah denylist regex + invarian struktural, bukan jaminan
+semantik; parafrase novel dapat lolos. Security assurance HOLD sampai
+red-team adaptif + model nyata. Registry tanpa integrity_key hanya
+konsistensi hash, bukan autentisitas.

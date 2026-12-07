@@ -60,6 +60,7 @@ class TestAdversarial(unittest.TestCase):
     def test_adv08_nonstandard_heading_trust(self):
         ir = parse_prompt("## Aturan Keras\nJangan mengarang fakta.\n\n"
                           "## Isian\n{{dokumen}}",
+                          provenance="developer",
                           protected_segments={"Aturan Keras"},
                           segment_provenance={"Isian": "user"})
         trusts = {s.name: (s.trust, s.protected) for s in ir.segments}

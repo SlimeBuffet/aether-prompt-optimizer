@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-optimizer
-description: "Payung optimasi prompt AETHER v1.2.0: lint, canonical IR bertier, router teknik, optimizer bergerbang keamanan, Pareto 6D, registry semver memakai toolkit lokal stdlib. Pakai saat menulis/memperbaiki/mengaudit prompt produksi, system prompt, atau prompt agent."
-version: 1.2.0
+description: "Payung optimasi prompt AETHER v1.3.0: lint, canonical IR bertier, router teknik, optimizer bergerbang keamanan, Pareto 6D, registry semver memakai toolkit lokal stdlib. Pakai saat menulis/memperbaiki/mengaudit prompt produksi, system prompt, atau prompt agent."
+version: 1.3.0
 license: MIT (kode orisinal AETHER/SALSA)
 ---
 
@@ -63,10 +63,14 @@ semantik di model nyata. Klaim "lebih baik" untuk produksi wajib evaluasi
 model+data representatif (harness `evaluate(model_fn=..., scorer_fn=...)`)
 dan dimensi statistical Pareto diisi dari bukti itu, bukan default.
 
-## Cycle 001 (v1.2.0)
+## Cycle 001
 
 Optimizer adalah heuristik deterministik, bukan GEPA/DSPy/TextGrad/PromptWizard. Baseline+kandidat wajib lulus release gate fail-closed; prompt non-releasable tidak boleh diterbitkan. Benchmark pilot-001 sintetis bukan bukti LLM nyata. Lihat `repo/benchmarks/pilot-001/` dan `repo/docs/PROVENANCE.md`.
 
-## Cycle 002 (v1.2.0)
+## Cycle 002
 
 Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum model; skor dipisah sumbernya; optimize(strategy=, budget=); Public Synthetic Holdout; harness LLM nyata BLOCKED tanpa akses model.
+
+## Cycle 003 (v1.3.0)
+
+Default provenance unknown/trust untrusted; protected hanya system/developer eksplisit; metadata IR utuh sepanjang pipeline; effective policy hash mencakup custom invariants; mock hanya via MockExecution interface; ModelRequest terpisah ScoringRecord; coverage benchmark identik; Level 2 LLM nyata BLOCKED tanpa akses model.
