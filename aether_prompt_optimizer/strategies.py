@@ -109,6 +109,13 @@ class FewShotSearchStrategy:
         Pool boleh dari feedback; state strategi tidak diubah."""
         fb = feedback or {}
         pool = fb.get("pool") or self.pool
+        # Dedup pool berulang: contoh sama tidak jadi varian berbeda.
+        _seen, _uniq = set(), []
+        for _ex in pool:
+            _key = (str(_ex.get("input", "")), str(_ex.get("output", "")))
+            if _key not in _seen:
+                _seen.add(_key); _uniq.append(_ex)
+        pool = _uniq
         query = fb.get("query", prompt)
         out = []
         for k in range(1, self.k + 1):
@@ -121,34 +128,48 @@ class FewShotSearchStrategy:
                model_fn: Callable[[str, dict], str],
                scorer_fn: Callable[[str, dict], float],
                invariants=None, config_vars=None) -> StrategyResult:
-        """Coba k=0..3 demonstrasi; pilih skor dev tertinggi dalam budget."""
-        import math
+        """Coba k=0..3 demonstrasi; pilih skor dev tertinggi dalam budget.
+        ADV-43: budget tidak pernah terlampaui; kandidat hanya dipilih
+        bila terevaluasi PENUH atas semua dev_tasks; budget 0/kurang
+        tidak memilih kandidat tak terevaluasi."""
+        if isinstance(self.budget, bool) or not isinstance(self.budget, int) \
+                or self.budget < 0:
+            raise ValueError("budget harus int >= 0")
+        if not dev_tasks:
+            raise ValueError("dev_tasks kosong; tidak ada bukti memilih")
         if not release_gate(prompt, invariants, config_vars)["releasable"]:
             raise ValueError("search menolak prompt gagal gate sebelum model")
-        best, best_score, evaluated, scores = prompt, -1.0, 0, []
-        for k in range(0, self.k + 1):  # k lokal: self.k tidak diubah
-            if evaluated >= self.budget:
-                break
-            cand = self._variant(prompt, self.pool, prompt, k) or prompt
-            if not release_gate(cand, invariants, config_vars)["releasable"]:
+        if self.budget == 0:
+            return StrategyResult(self.name, [], 0, "budget-habis", [])
+        best, best_score, evaluated, scores = None, -1.0, 0, []
+        seen_candidates = set()
+        for k in range(0, self.k + 1):
+            cand = self._variant(prompt, self.pool, prompt, k)
+            if cand is None or cand in seen_candidates:
                 continue
+            seen_candidates.add(cand)
+            if not release_gate(cand, invariants, config_vars)["releasable"]:
+                continue  # kandidat gagal gate tidak dievaluasi/dipilih
+            if evaluated + len(dev_tasks) > self.budget:
+                break  # jangan evaluasi parsial lalu membandingkan
             vals = []
             for task in dev_tasks:
-                if evaluated >= self.budget:
-                    break
                 from .pareto import validate_score_value
-                v = validate_score_value(
-                    scorer_fn(model_fn(cand, task), task), "scorer_fn")
-                vals.append(v)
+                vals.append(validate_score_value(
+                    scorer_fn(model_fn(cand, task), task), "scorer_fn"))
                 evaluated += 1
-            score = sum(vals) / len(vals) if vals else 0.0
+            score = sum(vals) / len(vals)
             scores.append(round(score, 4))
             if score > best_score:
                 best, best_score = cand, score
-        return StrategyResult(self.name, [best], evaluated,
-                              "budget-habis" if evaluated >= self.budget
-                              else "semua-k-dievaluasi", scores)
-
+        if best is None:
+            return StrategyResult(self.name, [], evaluated,
+                                  "budget-kurang-untuk-evaluasi-penuh", scores)
+        return StrategyResult(
+            self.name, [best], evaluated,
+            "budget-habis" if evaluated >= self.budget else
+            "semua-k-dievaluasi" if len(scores) == len(seen_candidates)
+            else "budget-kurang-untuk-varian-berikutnya", scores)
 
 STRATEGIES = {s.name: s for s in
               (HeuristicStrategy(), ReflectiveStrategy(), FewShotSearchStrategy())}

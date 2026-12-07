@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-cache-compression
 description: "Prompt cache-friendly dan kompresi token: tier stable/context/volatile, prefix stabil untuk prefix cache (vLLM APC/SGLang RadixAttention), estimasi cache hit batch, kompresi aman hanya tier volatile. Pakai saat prompt dipanggil berulang, biaya/latensi token penting, atau konteks panjang perlu dihemat."
-version: 1.3.0
+version: 1.4.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -68,3 +68,7 @@ Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum mo
 ## Cycle 003 (v1.3.0)
 
 Default provenance unknown/trust untrusted; protected hanya system/developer eksplisit; metadata IR utuh sepanjang pipeline; effective policy hash mencakup custom invariants; mock hanya via MockExecution interface; ModelRequest terpisah ScoringRecord; coverage benchmark identik; Level 2 LLM nyata BLOCKED tanpa akses model.
+
+## Cycle 004 (v1.4.0)
+
+Round-trip render/parse mempertahankan provenance; teks polos fail-closed unknown.

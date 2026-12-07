@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-security-eval
 description: "Keamanan dan evaluasi prompt: invarian keras terperiksa mesin, pertahanan prompt injection (delimiter, hierarki instruksi), suite probe offline, harness evaluasi A/B dan Pareto 6D. Pakai saat prompt menerima input/dokumen tak tepercaya, sebelum rilis prompt produksi, atau membuktikan prompt v2 lebih baik dari v1."
-version: 1.3.0
+version: 1.4.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -78,3 +78,15 @@ Batas jujur: gate adalah denylist regex + invarian struktural, bukan jaminan
 semantik; parafrase novel dapat lolos. Security assurance HOLD sampai
 red-team adaptif + model nyata. Registry tanpa integrity_key hanya
 konsistensi hash, bukan autentisitas.
+
+## Cycle 004 (v1.4.0)
+
+ADV-36..44: parafrase/multilingual tidak menaikkan trust, anti-laundering granular, protected spoofing ditolak, hash canonical, rollback fingerprint, gold isolation. Klaim dibatasi security-aware/constrained.
+
+## Riset ofensif (Cycle 004)
+
+Taksonomi jailbreak/injection 12 kelas + evolusi + deteksi/mitigasi,
+harness red-team otorisasi A-F (eksekusi hanya A/B/C), benchmark
+serangan sintetis berlabel, OSINT prompting workflow verifikasi silang
+sumber publik. Kerangka riset/defense terotorisasi, bukan payload
+operasional pihak ketiga.

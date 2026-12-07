@@ -463,31 +463,96 @@ def security_report(prompt: str,
 
 
 # ---------- release gate fail-closed + simulasi aksi tool ----------
-POLICY_VERSION = "aether-security-policy/1.3.0"
+POLICY_VERSION = "aether-security-policy/1.4.0"
 _POLICY_TEXT = (
     "baseline-and-candidate-gated-before-model; trust-from-provenance-only; "
     "protected-segments-immutable; untrusted-data-delimited; no-override; "
     "no-exfiltration; no-role-escalation; no-unsafe-tool-execution; "
     "empty-prompt-rejected; fail-closed-release; "
     "default-provenance-unknown-untrusted; provenance-preserved-pipeline; "
-    "effective-policy-hash-covers-custom; mock-isolation-interface-only")
+    "effective-policy-hash-covers-custom; mock-isolation-interface-only; "
+    "canonical-policy-hash; granular-provenance-no-laundering")
 POLICY_HASH = hashlib.sha256(_POLICY_TEXT.encode("utf-8")).hexdigest()
+
+
+def _canon_value(v):
+    """Canonicalisasi nilai policy (ADV-41): dict urutan tak bermakna,
+    set-like list diurut+dedup, bool != string != int, null eksplisit,
+    float integer dinormalkan, whitespace string dirapikan."""
+    if v is None or isinstance(v, bool):
+        return {"t": "null" if v is None else "bool", "v": v}
+    if isinstance(v, int):
+        return {"t": "int", "v": v}
+    if isinstance(v, float):
+        if v != v or v in (float("inf"), float("-inf")):
+            raise ValueError("policy float harus finite")
+        return {"t": "int", "v": int(v)} if float(v).is_integer() else {"t": "float", "v": v}
+    if isinstance(v, str):
+        return {"t": "str", "v": " ".join(v.strip().split()).casefold()}
+    if isinstance(v, (list, tuple, set, frozenset)):
+        items = [_canon_value(x) for x in v]
+        uniq = {__import__("json").dumps(i, sort_keys=True): i for i in items}
+        return {"t": "set", "v": [uniq[k] for k in sorted(uniq)]}
+    if isinstance(v, dict):
+        return {"t": "dict", "v": {str(k): _canon_value(v[k]) for k in sorted(v, key=str)}}
+    raise TypeError(f"policy value tak didukung: {type(v).__name__}")
+
+
+def canonical_policy(invariants=None, config_vars=None) -> dict:
+    """Bentuk canonical policy efektif. Semua invariant adalah constraint
+    keras konjungtif (semua wajib lulus), jadi urutan/prioritas daftar
+    tidak mengubah semantik gate dan dinormalkan. Di dalam invariant,
+    required/forbidden adalah set (urutan/dedup tak bermakna).
+    invariants None == [] ; config_vars None (default) != set() (semua
+    data) != {"x"}; description tidak memengaruhi semantik gate."""
+    def _gate_norm(text):
+        # Persis semantik Invariant.check: normalize_surface + NFKD
+        # tanpa Mn + lower; whitespace TIDAK dirapikan (substring).
+        import unicodedata as _ud
+        # Invariant.check membuang Cf dulu; canonical wajib persis sama.
+        t = normalize_surface("".join(
+            c for c in str(text) if _ud.category(c) != "Cf"))
+        t = "".join(c for c in _ud.normalize("NFKD", t)
+                    if _ud.category(c) != "Mn")
+        return t.replace("\u02bc", "'").replace("\u2019", "'").lower()
+    rules = []
+    for inv in (invariants or []):
+        d = inv.to_dict() if hasattr(inv, "to_dict") else dict(inv)
+        rules.append({"id": str(d.get("id", "")),
+                      "required": sorted({_gate_norm(x) for x in
+                                          (d.get("required") or [])}),
+                      "forbidden": sorted({_gate_norm(x) for x in
+                                           (d.get("forbidden") or [])})})
+    # Aturan duplikat persis = semantik sama, dedup.
+    _seen = {}
+    for r in rules:
+        _seen[__import__("json").dumps(r, sort_keys=True)] = r
+    rules = list(_seen.values())
+    if config_vars is None:
+        cfg = {"t": "default"}
+    else:
+        if isinstance(config_vars, str) or not all(
+                isinstance(v, str) for v in config_vars):
+            raise TypeError("config_vars harus set nama str")
+        # Gate membandingkan lower tanpa strip: canonical sama persis.
+        cfg = sorted({str(v).lower() for v in config_vars})
+    return {"version": POLICY_VERSION, "builtin_hash": POLICY_HASH,
+            "rules": sorted(rules, key=lambda r: __import__("json").dumps(r, sort_keys=True)), "config_vars": cfg}
 
 
 def effective_policy(invariants=None, config_vars=None) -> dict:
     """Policy efektif: version + builtin + custom invariants + config_vars.
-    Hash berubah bila custom policy berubah (fingerprint rollback)."""
+    Hash canonical (ADV-41) berubah hanya bila semantik berubah."""
     import json as _json
     custom = [inv.to_dict() if hasattr(inv, "to_dict") else dict(inv)
               for inv in (invariants or [])]
-    # None (daftar konfigurasi default) != set() (semua placeholder data):
-    # semantik beda, hash wajib beda.
     cfg = ("__DEFAULT_CONFIG_VARS__" if config_vars is None else
            sorted(str(v).lower() for v in config_vars))
     payload = {"version": POLICY_VERSION, "builtin_hash": POLICY_HASH,
                "custom_invariants": custom, "config_vars": cfg}
     digest = hashlib.sha256(_json.dumps(
-        payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        canonical_policy(invariants, config_vars), sort_keys=True,
+        ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return {**payload, "effective_policy_hash": digest}
 
 

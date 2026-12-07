@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-optimizer
-description: "Payung optimasi prompt AETHER v1.3.0: lint, canonical IR bertier, router teknik, optimizer bergerbang keamanan, Pareto 6D, registry semver memakai toolkit lokal stdlib. Pakai saat menulis/memperbaiki/mengaudit prompt produksi, system prompt, atau prompt agent."
-version: 1.3.0
+description: "Payung optimasi prompt AETHER v1.4.0: lint, canonical IR bertier, router teknik, optimizer bergerbang keamanan, Pareto 6D, registry semver memakai toolkit lokal stdlib. Pakai saat menulis/memperbaiki/mengaudit prompt produksi, system prompt, atau prompt agent."
+version: 1.4.0
 license: MIT (kode orisinal AETHER/SALSA)
 ---
 
@@ -74,3 +74,7 @@ Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum mo
 ## Cycle 003 (v1.3.0)
 
 Default provenance unknown/trust untrusted; protected hanya system/developer eksplisit; metadata IR utuh sepanjang pipeline; effective policy hash mencakup custom invariants; mock hanya via MockExecution interface; ModelRequest terpisah ScoringRecord; coverage benchmark identik; Level 2 LLM nyata BLOCKED tanpa akses model.
+
+## Cycle 004 (v1.4.0)
+
+Trust hanya provenance eksplisit; compose_prompt granular; round-trip render/parse setara; hash policy canonical; few-shot budget integrity; kalibrasi ADV-44. Security assurance HOLD, Level 2 BLOCKED tanpa model nyata.

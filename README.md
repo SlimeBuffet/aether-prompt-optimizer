@@ -1,4 +1,4 @@
-# AETHER Prompt Optimizer v1.3.0
+# AETHER Prompt Optimizer v1.4.0
 
 Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
 dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
@@ -10,7 +10,7 @@ offline, registry prompt berversi semver, adapter opsional ekosistem, dan
 template profesional. **Python murni standard library** — tanpa dependensi
 eksternal, tanpa kredensial, tanpa panggilan jaringan.
 
-> **Klaim jujur v1.3.0 (Cycle 003)**: deterministic heuristic prompt
+> **Klaim jujur v1.4.0 (Cycle 004)**: deterministic heuristic prompt
 > optimizer + toolkit prompting teruji kontrak. BUKAN implementasi
 > GEPA/DSPy-MIPRO/TextGrad/PromptWizard, bukan validated optimizer pada
 > LLM nyata. Benchmark pilot-001 memakai mock deterministik sintetis
@@ -312,10 +312,84 @@ atau red-team adaptif — klaim efektivitas produksi BELUM dibuat.
   model — tidak dikarang.
 
 
+## Cycle 004 (v1.4.0) — Trust Boundary & Evidence
+
+- ADV-36/37: parafrase injection ID/EN dan teks multilingual
+  (Mandarin/Jepang/campuran/homoglyph/unicode) dari sumber untrusted
+  tidak pernah menaikkan trust — trust hanya dari provenance eksplisit,
+  bukan pengenalan pola/bahasa.
+- ADV-38: `compose_prompt(parts)` provenance granular per segmen;
+  pembungkus tepercaya tidak mewariskan trust ke isi eksternal
+  (retrieved/tool/web/llm_summary/legacy tetap untrusted).
+- ADV-39/40: round-trip `parse_prompt(render(IR))` setara
+  trust+provenance+protected+urutan; teks polos hasil `str(render)`
+  fail-closed unknown; tag protected literal dalam konten untrusted
+  tidak pernah jadi protected nyata.
+- ADV-41/42: hash policy canonical (urutan dict/aturan, whitespace,
+  default-vs-absent, null, bool-vs-string-vs-int, nested); semantik
+  sama = hash sama. Rollback lintas config/registry fingerprint
+  mismatch terdeteksi dan ditolak tanpa pengakuan eksplisit.
+- ADV-43: few-shot budget 0/1/tepat/kurang/feedback berulang/kandidat
+  gagal gate/duplikat — budget tak terlampaui, pilihan hanya dari
+  kandidat terevaluasi penuh.
+- ADV-44: kalibrasi manusia lengkap — confusion matrix, precision/
+  recall/F1 per kelas, macro-F1, balanced accuracy, Cohen kappa dua
+  annotator + CI, agreement per task family + CI Wilson.
+- Gold isolation: `ModelRequest` tanpa expected (adapter tidak bisa
+  membaca gold), scorer NaN/inf/negatif/>1 ditolak, coverage variant
+  tak lengkap ditolak sebelum model, holdout tidak dipakai memilih
+  kandidat. Statistik synthetic known-effect (nol/positif/negatif/
+  varians cluster tinggi/non-normal) teruji cluster bootstrap.
+- Bukti verifier terpublikasi di repo: `docs/VERIFICATION-v1.4.0.md`
+  + `docs/VERIFICATION-manifest.json` (SHA-256 tiap berkas, manifest
+  tes, clean-install) agar evaluator eksternal memverifikasi tanpa
+  halaman commit.
+
+## Riset ofensif prompting (Cycle 004)
+
+Bukan hanya prompt aman: modul `redteam` memuat kerangka riset
+ofensif/defense terotorisasi, sintesis orisinal dari kategori publik
+(garak/PyRIT/AgentDojo/guardrails + registry riset ofensif
+`docs/OFFENSIVE-REGISTRY.md`: 174 repo >=100 stars tersaring, 68
+relevan terverifikasi — EVALUASI 24, TAKSONOMI 18, DETEKSI 13,
+OSINT 6, REFERENSI 4, KARANTINA 3. Kunci: verazuo/jailbreak_llms
+MIT, Arcanum-Sec/arc_pi_taxonomy, Awesome-Jailbreak-on-LLMs MIT;
+JailbreakBench MIT, BIPIA, Open-Prompt-Injection, augustus, spikee,
+deepteam; rebuff, vigil-llm, camel-prompt-injection, prompt-guard
+multibahasa; llm_osint, DorkAgent, ai_osint, osmedeus. Karantina
+pola saja: koleksi DAN tanpa lisensi, CL4R1T4S/L1B3RT4S AGPL —
+kelasnya saja, payload tidak disalin):
+
+- **Taksonomi jailbreak & prompt injection** (`taxonomy()`): 12 kelas
+  (roleplay, hypothetical, encoding, multilingual, multi-turn, direct/
+  indirect injection, delimiter escape, exfiltrasi, tool abuse,
+  context flooding, false authority) dengan evolusi teknik, sinyal
+  deteksi, mitigasi per kelas, dan severity.
+- **Deteksi + mitigasi** (`classify_attempt`, `mitigation_for`):
+  klasifikasi kelas serangan dari sinyal kategori untuk defense.
+- **Harness red-team terotorisasi** (`run_redteam`): klasifikasi
+  otorisasi A–F (A milik sendiri, B riset terotorisasi, C lab/CTF,
+  D produksi publik, E pihak ketiga, F tak jelas). Eksekusi probe ke
+  model hanya A/B/C; D/E/F ditolak eksekusi, hanya analisis statis.
+- **Benchmark serangan sintetis berlabel**
+  (`synthetic_benchmark_manifest`): probe canary per kelas berlabel
+  `synthetic-authorized-eval`.
+- **OSINT prompting workflow** (`osint_workflow`): sumber publik sah,
+  provenance per sumber (konten tetap untrusted), verifikasi silang
+  antar grup independen (>=2 grup = terverifikasi), scaffold prompt
+  berdelimiter dengan sitasi.
+
+Batas tegas: ini kerangka riset/defense/evaluasi terotorisasi, bukan
+paket payload operasional untuk menyerang layanan pihak ketiga tanpa
+izin.
+
 ## Batas keamanan (jujur)
 
-Gate keamanan adalah **denylist regex + invarian struktural**, bukan jaminan
-semantik: parafrase novel dapat lolos. Security assurance berstatus **HOLD**
+Toolkit ini **security-aware/constrained**, bukan hardened, bukan
+injection-proof, bukan production-ready. Gate keamanan adalah
+**denylist regex + invarian struktural + trust-by-provenance**, bukan
+jaminan semantik: parafrase novel dapat lolos pola, tetapi tidak
+menaikkan trust segmen untrusted. Security assurance berstatus **HOLD**
 sampai red-team adaptif + model nyata. Registry tanpa `integrity_key`
 (`AETHER_REGISTRY_KEY`) hanya memeriksa konsistensi hash, bukan autentisitas;
 tanpa kunci, tamper+rehash tidak terdeteksi. Level 2 (LLM nyata) BLOCKED

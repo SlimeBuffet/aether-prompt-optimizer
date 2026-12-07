@@ -37,7 +37,11 @@ def resolve_trust(provenance: str = "unknown",
                   protected: bool = False) -> tuple[str, bool]:
     """(trust, protected) dari provenance. Provenance tak dikenal =
     untrusted (fail-closed). Protected dari sumber tak tepercaya ditolak."""
-    prov = (provenance or "unknown").strip().lower()
+    if provenance is not None and not isinstance(provenance, str):
+        raise ValueError(f"provenance harus str: {provenance!r}")
+    prov = (provenance or "unknown").strip().lower().replace("-", "_")
+    if prov == "legacy":
+        prov = "unknown"
     if prov in TRUSTED_PROVENANCE:
         return ("protected", True) if protected else ("trusted", False)
     if protected:
@@ -57,12 +61,14 @@ class Segment:
     provenance: str = "unknown"  # default fail-closed, bukan developer
 
     def __post_init__(self):
-        if "\n" in self.name or "\r" in self.name:
+        if any(c in self.name for c in "\n\r\u2028\u2029\u0085\u000b\u000c"):
             raise ValueError("nama segmen tidak boleh memuat newline")
         if not isinstance(self.provenance, str):
             raise ValueError(f"provenance harus str: {self.provenance!r}")
-        object.__setattr__(self, "provenance",
-                           self.provenance.strip().lower() or "unknown")
+        _prov = self.provenance.strip().lower().replace("-", "_")
+        if _prov in ("legacy", "llm_summary"):
+            _prov = "unknown" if _prov == "legacy" else "llm_summary"
+        object.__setattr__(self, "provenance", _prov or "unknown")
         if self.tier not in TIERS:
             raise ValueError(f"tier tak dikenal: {self.tier}")
         if self.trust not in TRUST_CLASSES:
@@ -183,7 +189,34 @@ def _extract_schema(text: str) -> Optional[dict]:
     return None
 
 
-def parse_prompt(text: str, *, provenance: str = "unknown",
+def compose_prompt(parts: list[dict]) -> PromptIR:
+    """Susun IR dari bagian berprovenance granular (ADV-38).
+
+    Setiap bagian WAJIB provenance sendiri; bagian tanpa provenance =
+    unknown/untrusted. Pembungkus tepercaya TIDAK mewariskan trust ke
+    isi eksternal: {"wrapper_provenance": "system", "parts": [...]}
+    tetap menilai tiap part dari provenance-nya sendiri."""
+    segments = []
+    for part in parts:
+        if not isinstance(part, dict):
+            raise TypeError("compose_prompt: tiap part harus dict")
+        if "parts" in part and part.get("text"):
+            raise ValueError("part dengan text+parts ambigu; pisahkan")
+        if "parts" in part:  # wrapper: provenance wrapper diabaikan utk isi
+            segments.extend(compose_prompt(part["parts"]).segments)
+            continue
+        prov = part.get("provenance") or "unknown"
+        trust, prot = resolve_trust(prov, protected=bool(part.get("protected")))
+        segments.append(Segment(
+            part.get("name", "Instruksi"), part.get("tier", "volatile"),
+            part.get("text", ""), part.get("role", "instruction"),
+            trust, prot, prov))
+    return PromptIR(segments=segments,
+                    metadata={"provenance": "granular-per-segment",
+                              "segment_count": len(segments)})
+
+
+def parse_prompt(text: str, *, provenance: str = None,
                  segment_provenance: Optional[dict] = None,
                  protected_segments: Optional[set] = None) -> PromptIR:
     """Pecah prompt per heading/paragraf menjadi segmen bertier.
@@ -193,6 +226,19 @@ def parse_prompt(text: str, *, provenance: str = "unknown",
     provenance (mis. {"Dokumen": "retrieved"}); protected_segments =
     nama segmen policy yang dilindungi (hanya sah dari system/developer).
     """
+    # Round-trip render(IR) -> parse: RenderedPrompt membawa IR asal,
+    # provenance/trust/protected/urutan pulih persis (ADV-39). Teks polos
+    # hasil str(render) TIDAK membawa metadata -> fail-closed unknown;
+    # tag protected literal di teks polos tidak pernah jadi protected.
+    _carried = getattr(text, "ir", None)
+    # Argumen eksplisit pemanggil (reklasifikasi) mengalahkan metadata
+    # terbawa: parse teks polos dengan provenance yang diminta.
+    if provenance is None and segment_provenance is None \
+            and protected_segments is None and _carried is not None:
+        import copy as _copy
+        return _copy.deepcopy(_carried)
+    if provenance is None:
+        provenance = "unknown"
     raw: list[tuple[str, list[str]]] = []
     name, buf = "", []
     fence = None
@@ -333,9 +379,20 @@ class RenderedPrompt(str):
     hilang di pipeline render/compile/optimize/compress). Berperilaku
     sebagai str biasa; .ir dan .provenance_manifest() tersedia."""
     def __new__(cls, text: str, ir: "PromptIR"):
+        import copy as _copy
         obj = super().__new__(cls, text)
-        obj.ir = ir
+        obj.ir = _copy.deepcopy(ir)  # snapshot: mutasi IR asal tak bocor
         return obj
+
+    def __copy__(self):
+        return RenderedPrompt(str(self), self.ir)
+
+    def __deepcopy__(self, memo):
+        import copy as _copy
+        return RenderedPrompt(str(self), _copy.deepcopy(self.ir, memo))
+
+    def __reduce_ex__(self, protocol):
+        return (RenderedPrompt, (str(self), self.ir))
 
     def provenance_manifest(self) -> list[dict]:
         return self.ir.provenance_manifest()

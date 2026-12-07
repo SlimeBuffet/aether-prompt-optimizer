@@ -78,8 +78,34 @@ def cluster_lcb95(clusters: dict, *, seed: int = 42, reps: int = 2000) -> float:
     means.sort()
     return means[int(0.05 * reps)]
 
+def cluster_ci95(clusters: dict, *, seed: int = 42,
+                 reps: int = 2000) -> tuple[float, float]:
+    """CI95 cluster bootstrap dua sisi; cluster kosong/kurang -> (nan,nan)
+    dinyatakan, bukan angka karangan."""
+    if isinstance(reps, bool) or not isinstance(reps, int) or reps < 100:
+        raise ValueError("reps harus int >= 100")
+    for vals in clusters.values():
+        for v in vals:
+            if isinstance(v, (bool, str)) or not math.isfinite(float(v)):
+                raise ValueError(f"cluster diff harus finite: {v!r}")
+    keys = [k for k, v in clusters.items() if v]
+    if len(keys) < 3:
+        return (float("nan"), float("nan"))
+    for vals in clusters.values():
+        for v in vals:
+            if isinstance(v, (bool, str)) or not math.isfinite(float(v)):
+                raise ValueError(f"cluster diff harus finite: {v!r}")
+    rng = random.Random(seed)
+    means = sorted(statistics.mean(
+        [d for k in (rng.choice(keys) for _ in keys) for d in clusters[k]])
+        for _ in range(reps))
+    return (round(means[int(0.025 * reps)], 4),
+            round(means[int(0.975 * reps) - 1], 4))
 
-def human_calibration(human_labels: dict, judge_labels: dict) -> dict:
+
+def human_calibration(human_labels: dict, judge_labels: dict,
+                      families: dict | None = None,
+                      seed: int = 42) -> dict:
     """Agreement, confusion, dan bias judge terhadap label manusia."""
     ids = sorted(set(human_labels) & set(judge_labels))
     if not ids:
@@ -103,12 +129,62 @@ def human_calibration(human_labels: dict, judge_labels: dict) -> dict:
         fp = sum(confusion.get(h, {}).get(lab, 0) for h in confusion if h != lab)
         per_label[lab] = {"tp": tp, "fn": fn, "fp": fp,
                           "recall": round(tp / (tp + fn), 4) if tp + fn else None,
-                          "precision": round(tp / (tp + fp), 4) if tp + fp else None}
+                          "precision": round(tp / (tp + fp), 4) if tp + fp else None,
+                          "f1": round(2 * tp / (2 * tp + fp + fn), 4)
+                          if (2 * tp + fp + fn) else None}
     bias = {lab: round(
         sum(1 for t in ids if str(judge_labels[t]).strip().casefold() == lab) / len(ids)
         - sum(1 for t in ids if str(human_labels[t]).strip().casefold() == lab) / len(ids), 4)
         for lab in labels}
+    # ADV-44: macro-F1, balanced accuracy, Cohen kappa dua annotator,
+    # agreement per task family, CI Wilson agreement + bootstrap kappa.
+    f1s = [v["f1"] for v in per_label.values() if v["f1"] is not None]
+    recalls = [v["recall"] for v in per_label.values()
+               if v["recall"] is not None]
+    po = agree / len(ids)
+    pe = sum(
+        (sum(1 for t in ids if str(human_labels[t]).strip().casefold() == lab) / len(ids))
+        * (sum(1 for t in ids if str(judge_labels[t]).strip().casefold() == lab) / len(ids))
+        for lab in labels)
+    kappa = (po - pe) / (1 - pe) if pe < 1 else 1.0
+    z = 1.96
+    denom = 1 + z * z / len(ids)
+    centre = (po + z * z / (2 * len(ids))) / denom
+    half = z * math.sqrt(po * (1 - po) / len(ids)
+                         + z * z / (4 * len(ids) ** 2)) / denom
+    rng = random.Random(seed)
+    kappas = []
+    for _ in range(1000):
+        sample = [rng.choice(ids) for _ in ids]
+        a = sum(str(human_labels[t]).strip().casefold()
+                == str(judge_labels[t]).strip().casefold() for t in sample)
+        po_b = a / len(sample)
+        pe_b = sum(
+            (sum(1 for t in sample if str(human_labels[t]).strip().casefold() == lab) / len(sample))
+            * (sum(1 for t in sample if str(judge_labels[t]).strip().casefold() == lab) / len(sample))
+            for lab in labels)
+        kappas.append((po_b - pe_b) / (1 - pe_b) if pe_b < 1 else 1.0)
+    kappas.sort()
+    fam_agreement = {}
+    if families:
+        for tid in ids:
+            fam = str(families.get(tid, "unknown"))
+            slot = fam_agreement.setdefault(fam, {"n": 0, "agree": 0})
+            slot["n"] += 1
+            slot["agree"] += (str(human_labels[tid]).strip().casefold()
+                              == str(judge_labels[tid]).strip().casefold())
+        for slot in fam_agreement.values():
+            slot["agreement"] = round(slot["agree"] / slot["n"], 4)
     return {"n": len(ids), "agreement": round(agree / len(ids), 4),
+            "macro_f1": round(statistics.mean(f1s), 4) if f1s else None,
+            "balanced_accuracy": round(statistics.mean(recalls), 4)
+            if recalls else None,
+            "cohen_kappa": round(kappa, 4),
+            "kappa_ci95": [round(kappas[int(0.025 * len(kappas))], 4),
+                           round(kappas[int(0.975 * len(kappas)) - 1], 4)],
+            "agreement_ci95_wilson": [round(max(0.0, centre - half), 4),
+                                      round(min(1.0, centre + half), 4)],
+            "agreement_by_family": fam_agreement,
             "confusion": confusion, "per_label": per_label,
             "human_labels_distinct": sorted({str(human_labels[i]).strip().casefold() for i in ids}),
             "judge_bias_by_label": bias,
