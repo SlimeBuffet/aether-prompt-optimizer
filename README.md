@@ -1,0 +1,244 @@
+# AETHER Prompt Optimizer v1.0.0
+
+Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
+dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
+dari penemuan eksaustif **1.324 repo GitHub stars>=1.000** (79 query;
+lolos 502 = 40 pakai + 462 referensi; buang 822 non-prompting/tak relevan).
+Isi: lint multi-dimensi, canonical IR bertier cache-friendly, router teknik,
+optimizer bergerbang keamanan, seleksi Pareto 6 dimensi, probe injection
+offline, registry prompt berversi semver, adapter opsional ekosistem, dan
+template profesional. **Python murni standard library** — tanpa dependensi
+eksternal, tanpa kredensial, tanpa panggilan jaringan.
+
+> **"Sempurna" dalam arti jujur**: gabungan teruji dari teknik terbaik 48 repo
+> inti (51 tes lulus), bukan klaim benchmark universal atau jaminan prompt
+> hasil selalu optimal di semua model/tugas. Skor offline adalah heuristik
+> struktur/keamanan; keputusan produksi tetap butuh evaluasi model+data nyata.
+
+> **English summary** — A zero-dependency Python toolkit for prompt engineering:
+> multi-dimensional prompt linting (vagueness, conflicts, missing output format,
+> cache-hostile dynamic prefixes, injection risk), cache-friendly segment
+> reordering with batch prefix-cache hit estimation (vLLM APC / SGLang
+> RadixAttention style), safe token compression, template builders (structured
+> reasoning, TF-IDF few-shot selection, ReAct, RAG with citations/abstention,
+> JSON-schema output + validator, coding, image/video), and a deterministic
+> iterative optimizer with an offline A/B evaluation harness. Optional model
+> adapter via an injected callable — no API keys in code. MIT licensed.
+
+## Fitur
+
+| Modul | Kemampuan |
+|---|---|
+| `lint` | Skor kualitas 0–100 dari 8 dimensi berbobot (kejelasan, konflik, struktur, format, batasan/kriteria, *cache-friendliness*, keamanan injection, keringkasan) + temuan berkode dengan saran perbaikan. Mendeteksi kata kabur, instruksi konflik, format output tak disebut, timestamp/UUID/ID di prefix (merusak prefix cache), pola injection, input tanpa delimiter. |
+| `cache_order` | Pisah segmen **stabil vs dinamis**, urutkan stabil di depan & dinamis di belakang. Estimasi batch: prefix bersama, blok terpakai ulang (blok 16 token ala vLLM APC), rasio *cache hit*, dan *radix sharing* (trie kata ala RadixAttention). |
+| `compress` | Buang filler (ID/EN), frasa boros, dan baris duplikat; instruksi kritis (larangan, angka, format) dipertahankan. Laporkan token sebelum/sesudah, rasio, % hemat. |
+| `templates` | Reasoning terstruktur + *self-consistency* + dekomposisi; *few-shot selector* TF-IDF (cosine) dari pool contoh; ReAct/agent; RAG bersitasi `[S1]` dengan aturan *abstain*; output JSON Schema + **validator output** (type/required/properties/items/enum/min-max/pattern/additionalProperties); coding; image/video prompt. |
+| `optimizer` | Mutasi kandidat (role, format, batasan, kriteria, delimiter anti-injection, restruktur cache, kompresi, scaffolding reasoning) + *hill climbing* deterministik; harness evaluasi A/B offline: skor lint, kepatuhan format, token, skor cache, komposit. Adapter model opsional via `model_fn`/`scorer_fn` yang disuntik pengguna. |
+| `ir` | Canonical IR: signature (input/output), segmen tier **stable/context/volatile**, skema output, invarian keamanan; parse prompt -> IR -> render deterministik cache-friendly; kompresi hanya tier volatile; fingerprint SHA-256. |
+| `router` | Intake/task-profiler (tipe tugas, kompleksitas, risiko input tak tepercaya, kebutuhan skema/tool/grounding, sensitivitas latensi/biaya) -> rekomendasi teknik berperingkat + **deteksi konflik antar-teknik** beserta resolusinya (mis. CoT vs JSON-only, kompresi vs prefix cache). |
+| `pareto` | Seleksi multi-objektif **6 dimensi** (quality, reasoning, security, efficiency, robustness, statistical): dominasi, non-dominated sorting, crowding distance, skor berbobot di dalam frontier; `score_prompt_6d` offline. |
+| `security` | **Invarian keras terperiksa mesin** (anti-override, anti-eksfiltrasi, anti-eskalasi peran, delimiter input tak tepercaya + pernyataan data, invarian kustom) + suite 8 probe injection offline (statis atau via `model_fn` canary). Kandidat optimizer yang melanggar invarian **ditolak sebelum scoring**. |
+| `registry` | Release manager prompt: versi semver immutable, bump major/minor/patch, changelog, label, hash SHA-256 terverifikasi, rollback, berkas JSON lokal. |
+| `adapters` | Antarmuka adapter opsional DSPy/GEPA/TextGrad/PromptWizard/promptfoo/deepeval/garak/PyRIT/guardrails/langfuse/guidance/outlines — **tanpa dependensi dibundel**, import malas, error jelas + perintah `pip install` bila paket tak ada. |
+| `cli` | `lint`, `optimize`, `compress`, `cache-order`, `template`, `eval`, `batch`, `ir`, `route`, `pareto`, `security`, `registry`, `adapters`; `--json`, `--min-score` untuk gerbang CI, exit code benar (0/1/2). |
+
+## Instalasi
+
+```bash
+git clone <url-repo-ini>
+cd aether-prompt-optimizer
+pip install -e .          # memasang perintah `aether-prompt`
+# atau tanpa instalasi:
+python -m aether_prompt_optimizer --help
+```
+
+Butuh Python ≥ 3.9. Tidak ada dependensi lain.
+
+## Pemakaian CLI
+
+```bash
+# Analisis kualitas (berkas, --text, atau stdin)
+python -m aether_prompt_optimizer lint examples/prompt_sebelum.txt
+python -m aether_prompt_optimizer lint examples/prompt_sesudah.txt --json
+python -m aether_prompt_optimizer lint prompt.txt --min-score 80   # exit 1 bila di bawah 80
+
+# Optimasi iteratif, kompresi, urutan cache-friendly
+python -m aether_prompt_optimizer optimize examples/prompt_sebelum.txt
+python -m aether_prompt_optimizer compress examples/prompt_sebelum.txt
+python -m aether_prompt_optimizer cache-order examples/prompt_sebelum.txt
+
+# Template
+python -m aether_prompt_optimizer template reasoning --task "Hitung bunga majemuk" --self-consistency 3
+python -m aether_prompt_optimizer template react --task "Riset harga" --tools "search(q),fetch(url)"
+python -m aether_prompt_optimizer template rag --task "Apa isi dokumen?"
+python -m aether_prompt_optimizer template coding --task "Parser CSV" --language Python
+python -m aether_prompt_optimizer template image --task "kucing di taman saat senja"
+python -m aether_prompt_optimizer template few-shot --task "harga saham bursa" --pool examples/pool_contoh.json --k 2
+
+# Evaluasi A/B dan estimasi cache batch
+python -m aether_prompt_optimizer eval examples/prompt_sebelum.txt --against examples/prompt_sesudah.txt
+python -m aether_prompt_optimizer batch examples/prompt_sebelum.txt examples/prompt_sesudah.txt --reorder
+
+# IR kanonis, router teknik, gerbang keamanan, seleksi Pareto
+python -m aether_prompt_optimizer ir examples/prompt_sesudah.txt --render
+python -m aether_prompt_optimizer route --text "Jawab berdasarkan dokumen, beri sitasi"
+python -m aether_prompt_optimizer security examples/prompt_sesudah.txt   # exit 1 bila invarian dilanggar
+python -m aether_prompt_optimizer pareto examples/prompt_sebelum.txt examples/prompt_sesudah.txt
+
+# Registry prompt berversi + status adapter opsional
+python -m aether_prompt_optimizer registry publish ringkas examples/prompt_sesudah.txt --changelog "awal"
+python -m aether_prompt_optimizer registry rollback ringkas
+python -m aether_prompt_optimizer adapters
+```
+
+Contoh nyata sebelum/sesudah beserta keluaran CLI: lihat [`examples/`](examples/).
+
+## Pemakaian Library
+
+```python
+from aether_prompt_optimizer import lint_prompt, optimize, cache_order, validate_output
+
+hasil = lint_prompt("tolong buatkan yang bagus dan cepat")
+print(hasil.score, [i.code for i in hasil.issues])
+
+terbaik = optimize("Ringkas laporan ini", generations=4)
+print(terbaik.baseline.composite, "->", terbaik.best.composite)
+print(terbaik.best_prompt)
+
+# Adapter model opsional — callable milikmu, kredensial tetap di tanganmu:
+ev = optimize("Klasifikasi sentimen", model_fn=lambda p: model_kamu(p),
+              scorer_fn=lambda out: 1.0 if out.strip() in {"positif", "negatif"} else 0.0)
+
+skema = {"type": "object", "required": ["skor"],
+         "properties": {"skor": {"type": "number", "minimum": 0, "maximum": 100}},
+         "additionalProperties": False}
+print(validate_output('{"skor": 150}', skema))  # -> daftar error
+```
+
+## Arsitektur
+
+```
+intake/task-profiler (router.py)
+  -> parser + canonical IR (ir.py: signature, tier stable/context/volatile,
+     skema output, invarian)
+  -> technique router (router.py: rekomendasi + konflik antar-teknik)
+  -> prompt compiler (render deterministik stable->context->volatile)
+  -> optimization engine multi-strategy (optimizer.py: mutasi + hill climbing)
+  -> evaluation (lint.py 8 dimensi + harness A/B offline)
+  -> security gate invarian keras (security.py: kandidat pelanggar ditolak
+     sebelum scoring + probe injection)
+  -> efficiency/cache optimizer (cache_order.py + compress.py,
+     kompresi hanya tier volatile)
+  -> Pareto selector 6 dimensi (pareto.py)
+  -> release manager registry berversi (registry.py: semver/changelog/rollback)
+adapters.py       adapter opsional ekosistem (import malas, tanpa bundel)
+templates.py      reasoning, few-shot TF-IDF, ReAct, RAG, schema+validator, coding, media
+tokens.py         estimasi token hibrida karakter/kata (relatif, bukan tokenizer model)
+cli.py            antarmuka baris perintah (argparse)
+tests/            51 tes unittest (27 v0 + 24 modul v1.0.0, termasuk CLI smoke)
+docs/             STUDY-48.md, adoption-matrix.csv, TECHNIQUES.md,
+                  REGISTRY-SUMMARY.md, confusion-queue.md
+examples/         prompt sebelum/sesudah, pool few-shot, demo.py
+```
+
+## Cakupan: prompting murni
+
+Dari tiap repo sumber hanya bagian **prompting** yang diambil lengkap;
+bagian non-prompting (serving/inference engine, RAG engine, framework
+aplikasi, UI, platform observability utuh) ditinggalkan sebagai
+konteks/referensi. Per repo, pemisahan *diambil vs ditinggalkan* tercatat
+eksplisit di [docs/STUDY-48.md](docs/STUDY-48.md).
+
+## Adopsi 48 repo inti
+
+| Keputusan | Jumlah | Arti |
+|---|---:|---|
+| MODUL | 14 | Teknik dibangun ulang orisinal jadi modul toolkit |
+| ADAPTER | 11 | Integrasi opsional via antarmuka; dependensi tidak dibundel |
+| REFERENSI | 16 | Pelajaran/atribusi saja |
+| KARANTINA | 7 | Lisensi NC/tak jelas/arsip/pensiun — tidak diadopsi |
+
+Penemuan penuh: 1.324 repo unik -> 502 lolos (40 pakai + 462 referensi),
+822 dibuang. Ringkasan per kategori + metode + batas:
+[docs/REGISTRY-SUMMARY.md](docs/REGISTRY-SUMMARY.md). Matriks adopsi:
+[docs/adoption-matrix.csv](docs/adoption-matrix.csv). Sintesis teknik:
+[docs/TECHNIQUES.md](docs/TECHNIQUES.md). Pertanyaan terbuka studi:
+[docs/confusion-queue.md](docs/confusion-queue.md).
+
+## Perlakuan lisensi (eksplisit)
+
+Lisensi selalu diverifikasi dari **berkas LICENSE** repo sumber, bukan
+metadata API. Toolkit ini kode orisinal MIT; tidak ada kode/koleksi prompt
+pihak ketiga yang disalin.
+
+- **KARANTINA (tidak diadopsi)**: trigaten/Learn_Prompting (CC BY-NC-SA),
+  anthropics/courses (CC BY-NC + arsip), snwfdhmp/awesome-gpt-prompt-engineering
+  (CC BY-NC), NirDiamant/RAG_Techniques (lisensi custom non-komersial),
+  langchain-ai/rag-from-scratch (tanpa berkas LICENSE),
+  microsoft/promptflow (pensiun resmi 2027), microsoftarchive/promptbench
+  (arsip). Ide teknik generik yang sama diambil dari literatur/sumber
+  berlisensi bersih.
+- **f/prompts.chat**: kode MIT, konten prompt **CC0** (terverifikasi berkas
+  LICENSE-MIT/LICENSE-CC0). Skema katalog + pola persona dipakai; konten
+  tidak di-dump mentah — kurasi/tulis ulang tetap standar repo ini.
+- **anthropics/skills**: tanpa LICENSE root; lisensi **per-skill**
+  (sampel terverifikasi Apache-2.0). Format SKILL.md dibangun ulang; isi
+  skill hanya bila LICENSE per-skill terverifikasi.
+- **langfuse/langfuse**: inti MIT; direktori `ee/` berlisensi terpisah dan
+  **tidak disentuh** — adapter hanya ke permukaan inti/registry.
+- Repo MODUL/ADAPTER lain berlisensi MIT/Apache-2.0; atribusi ide per
+  teknik ada di docs/TECHNIQUES.md dan docs/STUDY-48.md.
+
+Alur optimizer: prompt → baseline dievaluasi → tiap generasi mencoba semua
+mutasi (urutan diacak dengan seed tetap) → mutasi diterima hanya bila skor
+komposit naik → berhenti saat tidak ada perbaikan. Deterministik untuk seed sama.
+
+## Metrik evaluasi
+
+Skor komposit = 0,55·lint + 0,20·kepatuhan-format + 0,15·cache +
+0,10·keamanan-injection − penalti token di atas anggaran (default 800).
+Bila `scorer_fn` diberikan: komposit = 0,6·komposit-offline + 0,4·skor-model.
+Estimasi *cache hit* batch memakai prefix karakter bersama yang dibulatkan ke
+blok 16 token, ditambah rasio *radix sharing* dari trie kata.
+
+## Batas jujur
+
+- Estimasi token adalah heuristik relatif, **bukan** tokenizer model tertentu.
+- Lint berbasis aturan/pola (ID+EN); ia menandai risiko, bukan membuktikan
+  kualitas semantik. Konflik/kekaburan di luar pola yang dikenal bisa lolos.
+- Optimizer memperbaiki struktur/format/cache/keamanan; ia **tidak** menulis
+  ulang makna tugas dan tidak menghapus konflik semantik secara otomatis.
+- Skor offline bukan pengganti evaluasi dengan model & data nyata — gunakan
+  `model_fn`/`scorer_fn` dan set uji representatif untuk keputusan produksi.
+- Validator skema adalah subset JSON Schema (bukan draft penuh: tanpa
+  `$ref`, `oneOf`, format, dsb).
+- Probe injection offline menilai pertahanan statis (atau canary via
+  `model_fn`); ia bukan bukti keamanan terhadap serangan adaptif —
+  gunakan adapter garak/PyRIT/promptfoo untuk red-team sungguhan.
+- Dimensi `statistical` Pareto adalah bukti eval eksternal yang disuntik
+  pemanggil (default 0,5 = belum ada bukti), bukan hasil pengukuran repo ini.
+- Registry penemuan adalah potret 2026-12-07 dari 79 query stars>=1.000;
+  bukan klaim mencakup seluruh GitHub (lihat docs/REGISTRY-SUMMARY.md).
+
+## Atribusi teknik
+
+Toolkit ini **sintesis orisinal**; ide teknik dirujuk dari riset/repo publik
+berikut (atribusi ide, bukan salinan kode/koleksi prompt):
+
+- **DSPy** (Stanford) — pemrograman prompt deklaratif + optimasi berbasis metrik.
+- **OPRO / TextGrad** — optimasi prompt iteratif dengan umpan balik.
+- **vLLM Automatic Prefix Caching** & **SGLang RadixAttention** — prefix stabil
+  di depan, dinamis di belakang; pemakaian ulang blok/radix.
+- **GPTCache** — gagasan cache semantik untuk prompt berulang.
+- **awesome-chatgpt-prompts** & literatur *prompt engineering* (role, few-shot,
+  chain-of-thought, self-consistency, ReAct, RAG bersitasi) — pola struktur prompt.
+
+## Tes
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Lisensi
+
+MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 AETHER / SALSA.

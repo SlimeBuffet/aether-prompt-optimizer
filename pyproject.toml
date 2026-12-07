@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aether-prompt-optimizer"
+version = "1.0.0"
+description = "Toolkit prompting murni v1.0.0 dari studi 48 repo inti (registry 1.324 repo): lint, canonical IR, router teknik, optimizer bergerbang keamanan, Pareto 6D, probe injection, registry semver, adapter opsional — Python stdlib murni."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "AETHER / SALSA" }]
+keywords = ["prompt-engineering", "prompt-optimization", "llm", "prefix-caching", "few-shot", "rag", "prompt-injection", "pareto"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.scripts]
+aether-prompt = "aether_prompt_optimizer.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["aether_prompt_optimizer*"]

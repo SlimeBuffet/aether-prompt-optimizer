@@ -1,0 +1,5 @@
+2026-12-07T09:52:00 session_id=abc-123
+Tolong mohon silakan buatkan ringkasan laporan yang bagus dan cepat ya.
+Tolong mohon silakan buatkan ringkasan laporan yang bagus dan cepat ya.
+Mungkin beberapa hal penting dan lain-lain, singkat tapi sangat detail.
+Ringkas dokumen ini: {{user_input}}
