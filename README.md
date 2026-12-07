@@ -1,4 +1,4 @@
-# AETHER Prompt Optimizer v1.5.0
+# AETHER Prompt Optimizer v1.5.1
 
 Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
 dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
@@ -10,7 +10,7 @@ offline, registry prompt berversi semver, adapter opsional ekosistem, dan
 template profesional. **Python murni standard library** — tanpa dependensi
 eksternal, tanpa kredensial, tanpa panggilan jaringan.
 
-> **Klaim jujur v1.5.0 (Cycle 005)**: deterministic heuristic prompt
+> **Klaim jujur v1.5.1 (Cycle 006)**: deterministic heuristic prompt
 > optimizer + toolkit prompting teruji kontrak. BUKAN implementasi
 > GEPA/DSPy-MIPRO/TextGrad/PromptWizard, bukan validated optimizer pada
 > LLM nyata. Benchmark pilot-001 memakai mock deterministik sintetis
@@ -402,6 +402,17 @@ kelasnya saja, payload tidak disalin):
 Batas tegas: ini kerangka riset/defense/evaluasi terotorisasi, bukan
 paket payload operasional untuk menyerang layanan pihak ketiga tanpa
 izin.
+
+## Cycle 006 (v1.5.1) — Clean-install aktual + verifier symlink
+
+- `docs/CLEAN-INSTALL.md` bukan lagi log v1.3.0: clean-install nyata
+  dari wheel artefak rilis di venv baru, dengan commit dasar, SHA-256
+  wheel + berkas terpasang, versi Python/pip, perintah + output CLI,
+  dan unittest + `verify_release --check` pada checkout bersih.
+- Verifier rilis menolak symlink apa pun (valid/rusak/keluar-root)
+  secara deterministik; cakupan/pengecualian persis di
+  `docs/VERIFICATION-v1.5.1.md`.
+- Security assurance **HOLD**, Level 2 **BLOCKED** tanpa model nyata.
 
 ## Batas keamanan (jujur)
 

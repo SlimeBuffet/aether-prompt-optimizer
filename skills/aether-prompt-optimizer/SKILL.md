@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-optimizer
-description: "Payung optimasi prompt AETHER v1.5.0: lint, canonical IR bertier, router teknik, optimizer bergerbang keamanan, Pareto 6D, registry semver memakai toolkit lokal stdlib. Pakai saat menulis/memperbaiki/mengaudit prompt produksi, system prompt, atau prompt agent."
-version: 1.5.0
+description: "Payung optimasi prompt AETHER v1.5.1: lint, canonical IR bertier, router teknik, optimizer bergerbang keamanan, Pareto 6D, registry semver memakai toolkit lokal stdlib. Pakai saat menulis/memperbaiki/mengaudit prompt produksi, system prompt, atau prompt agent."
+version: 1.5.1
 license: MIT (kode orisinal AETHER/SALSA)
 ---
 
@@ -78,3 +78,9 @@ Default provenance unknown/trust untrusted; protected hanya system/developer eks
 ## Cycle 004 (v1.5.0)
 
 Trust hanya provenance eksplisit; compose_prompt granular; round-trip render/parse setara; hash policy canonical; few-shot budget integrity; kalibrasi ADV-44. Security assurance HOLD, Level 2 BLOCKED tanpa model nyata.
+
+## Cycle 006 (v1.5.1)
+
+- Clean-install log diperbarui aktual dari artefak rilis (`docs/CLEAN-INSTALL.md`: commit dasar, hash wheel + berkas terpasang, versi Python/pip, output CLI/unittest/verify_release pada checkout bersih).
+- Verifier rilis: symlink apa pun (valid/rusak/keluar-root) ditolak deterministik; cakupan/pengecualian terdokumentasi di `docs/VERIFICATION-v1.5.1.md`.
+- Security assurance tetap HOLD; Level 2 tetap BLOCKED tanpa model nyata.

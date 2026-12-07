@@ -1,6 +1,6 @@
 """Optimizer heuristik deterministik + harness evaluasi A/B offline.
 
-Klaim jujur v1.5.0: ini deterministic heuristic prompt optimizer
+Klaim jujur v1.5.1: ini deterministic heuristic prompt optimizer
 (mutation operators + hill climbing bergerbang keamanan), BUKAN
 implementasi algoritma GEPA/DSPy-MIPRO/TextGrad/PromptWizard.
 Strategi reflektif/few-shot orisinal ada di strategies.py dengan

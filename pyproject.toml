@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aether-prompt-optimizer"
-version = "1.5.0"
-description = "Toolkit prompting murni v1.5.0 dari studi 48 repo inti (registry 1.324 repo): lint, canonical IR, router teknik, optimizer bergerbang keamanan, Pareto 6D, probe injection, registry semver, adapter opsional — Python stdlib murni."
+version = "1.5.1"
+description = "Toolkit prompting murni v1.5.1 dari studi 48 repo inti (registry 1.324 repo): lint, canonical IR, router teknik, optimizer bergerbang keamanan, Pareto 6D, probe injection, registry semver, adapter opsional — Python stdlib murni."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

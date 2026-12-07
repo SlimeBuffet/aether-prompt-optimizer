@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-security-eval
 description: "Keamanan dan evaluasi prompt: invarian keras terperiksa mesin, pertahanan prompt injection (delimiter, hierarki instruksi), suite probe offline, harness evaluasi A/B dan Pareto 6D. Pakai saat prompt menerima input/dokumen tak tepercaya, sebelum rilis prompt produksi, atau membuktikan prompt v2 lebih baik dari v1."
-version: 1.5.0
+version: 1.5.1
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -90,3 +90,9 @@ harness red-team otorisasi A-F (eksekusi hanya A/B/C), benchmark
 serangan sintetis berlabel, OSINT prompting workflow verifikasi silang
 sumber publik. Kerangka riset/defense terotorisasi, bukan payload
 operasional pihak ketiga.
+
+## Cycle 006 (v1.5.1)
+
+- Clean-install log diperbarui aktual dari artefak rilis (`docs/CLEAN-INSTALL.md`: commit dasar, hash wheel + berkas terpasang, versi Python/pip, output CLI/unittest/verify_release pada checkout bersih).
+- Verifier rilis: symlink apa pun (valid/rusak/keluar-root) ditolak deterministik; cakupan/pengecualian terdokumentasi di `docs/VERIFICATION-v1.5.1.md`.
+- Security assurance tetap HOLD; Level 2 tetap BLOCKED tanpa model nyata.

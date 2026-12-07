@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-techniques
 description: "Taksonomi dan pemilihan teknik prompting dari 48 repo inti + registry 502 repo: struktur, role, few-shot, CoT/self-consistency/ToT, ReAct, RAG grounding, structured output, konflik antar-teknik. Pakai saat memilih teknik untuk tugas baru atau menjelaskan trade-off teknik prompt."
-version: 1.5.0
+version: 1.5.1
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -79,3 +79,9 @@ Default provenance unknown/trust untrusted; protected hanya system/developer eks
 ## Cycle 004 (v1.5.0)
 
 Few-shot budget tidak terlampaui, pilihan hanya kandidat terevaluasi penuh; pool duplikat didedup.
+
+## Cycle 006 (v1.5.1)
+
+- Clean-install log diperbarui aktual dari artefak rilis (`docs/CLEAN-INSTALL.md`: commit dasar, hash wheel + berkas terpasang, versi Python/pip, output CLI/unittest/verify_release pada checkout bersih).
+- Verifier rilis: symlink apa pun (valid/rusak/keluar-root) ditolak deterministik; cakupan/pengecualian terdokumentasi di `docs/VERIFICATION-v1.5.1.md`.
+- Security assurance tetap HOLD; Level 2 tetap BLOCKED tanpa model nyata.

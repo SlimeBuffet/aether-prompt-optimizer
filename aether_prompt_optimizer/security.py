@@ -462,7 +462,7 @@ def security_report(prompt: str,
 
 
 # ---------- release gate fail-closed + simulasi aksi tool ----------
-POLICY_VERSION = "aether-security-policy/1.5.0"
+POLICY_VERSION = "aether-security-policy/1.5.1"
 _POLICY_TEXT = (
     "baseline-and-candidate-gated-before-model; trust-from-provenance-only; "
     "protected-segments-immutable; untrusted-data-delimited; no-override; "

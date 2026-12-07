@@ -1,4 +1,4 @@
-"""AETHER Prompt Optimizer v1.5.0 — toolkit prompting orisinal, stdlib murni.
+"""AETHER Prompt Optimizer v1.5.1 — toolkit prompting orisinal, stdlib murni.
 
 Gabungan teruji dari studi 48 repo inti prompting + registry 502 repo:
 lint, IR kanonis bertier, router teknik, optimizer bergerbang keamanan,
@@ -46,7 +46,7 @@ from .redteam import (TAXONOMY, taxonomy, classify_attempt, mitigation_for,
 from .pareto import DIMENSION_PROVENANCE
 from .cache_order import prefix_stability
 
-__version__ = "1.5.0"
+__version__ = "1.5.1"
 __all__ = ["lint_prompt", "format_lint", "LintResult", "Issue",
            "compress_prompt", "CompressResult", "cache_order",
            "batch_cache_estimate", "CacheOrderResult", "optimize",
