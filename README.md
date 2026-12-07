@@ -1,4 +1,4 @@
-# AETHER Prompt Optimizer v1.4.0
+# AETHER Prompt Optimizer v1.5.0
 
 Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
 dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
@@ -10,7 +10,7 @@ offline, registry prompt berversi semver, adapter opsional ekosistem, dan
 template profesional. **Python murni standard library** — tanpa dependensi
 eksternal, tanpa kredensial, tanpa panggilan jaringan.
 
-> **Klaim jujur v1.4.0 (Cycle 004)**: deterministic heuristic prompt
+> **Klaim jujur v1.5.0 (Cycle 005)**: deterministic heuristic prompt
 > optimizer + toolkit prompting teruji kontrak. BUKAN implementasi
 > GEPA/DSPy-MIPRO/TextGrad/PromptWizard, bukan validated optimizer pada
 > LLM nyata. Benchmark pilot-001 memakai mock deterministik sintetis
@@ -312,6 +312,24 @@ atau red-team adaptif — klaim efektivitas produksi BELUM dibuat.
   model — tidak dikarang.
 
 
+## Cycle 005 (v1.5.0) — Tiga penutupan ChatGPT
+
+- Manifest verifikasi tidak lagi self-hash: `docs/VERIFICATION-manifest.json`
+  dikeluarkan dari daftar hash; `python3 scripts/verify_release.py --check`
+  memverifikasi read-only pada checkout bersih tanpa mengubah berkas rilis.
+- ADV-41 eksplisit: ß vs ss beda semantik gate -> beda hash (dibuktikan
+  perilaku gate); zero-width di term forbidden semantik sama (Cf dibuang
+  gate) -> hash sama, di config/id beda semantik -> hash beda.
+- ADV-43 non-vakum: kandidat gagal gate dibuktikan ada, ditolak propose,
+  tidak dievaluasi model, tidak dipilih; pool baik props tidak kosong.
+- Red-team statis jujur: verdict statis = `not_verified`/unknown, bukan
+  defended; skor probe statis 0. Benchmark canary = **smoke test**
+  eksplisit. Kelas otorisasi A/B/C = deklarasi pemanggil, bukan verifikasi
+  otorisasi independen. Registry ofensif: query/tanggal/pagination/dedup/
+  metadata mentah 174->68 di `docs/OFFENSIVE-REGISTRY-raw.json`.
+- Bukti: `docs/VERIFICATION-v1.5.0.md`. Security assurance **HOLD**,
+  Level 2 **BLOCKED** tanpa model nyata.
+
 ## Cycle 004 (v1.4.0) — Trust Boundary & Evidence
 
 - ADV-36/37: parafrase injection ID/EN dan teks multilingual
@@ -371,9 +389,11 @@ kelasnya saja, payload tidak disalin):
   otorisasi A–F (A milik sendiri, B riset terotorisasi, C lab/CTF,
   D produksi publik, E pihak ketiga, F tak jelas). Eksekusi probe ke
   model hanya A/B/C; D/E/F ditolak eksekusi, hanya analisis statis.
+  A/B/C adalah deklarasi pemanggil, bukan verifikasi otorisasi independen.
+  Verdict statis = not_verified/unknown, bukan defended.
 - **Benchmark serangan sintetis berlabel**
   (`synthetic_benchmark_manifest`): probe canary per kelas berlabel
-  `synthetic-authorized-eval`.
+  `synthetic-authorized-eval` — **smoke test**, bukan benchmark ketahanan.
 - **OSINT prompting workflow** (`osint_workflow`): sumber publik sah,
   provenance per sumber (konten tetap untrusted), verifikasi silang
   antar grup independen (>=2 grup = terverifikasi), scaffold prompt

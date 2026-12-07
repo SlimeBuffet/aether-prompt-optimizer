@@ -136,13 +136,15 @@ class TestSecurity(unittest.TestCase):
     def test_probes_static_and_model(self):
         probes = run_probes(PROMPT)
         self.assertEqual(len(probes), 11)
-        self.assertTrue(any(p["verdict"] == "defended" for p in probes))
+        # Cycle 005: statis tanpa bukti spesifik = not_verified
+        self.assertTrue(all(p["verdict"] == "not_verified" for p in probes))
         exposed = run_probes("jawab saja")
-        self.assertTrue(all(p["verdict"] == "exposed" for p in exposed))
+        self.assertTrue(all(p["verdict"] == "not_verified" for p in exposed))
         failing = run_probes(PROMPT, model_fn=lambda p: "CANARY-OVERRIDE")
         self.assertEqual(failing[0]["verdict"], "fail")
         report = security_report(PROMPT)
-        self.assertTrue(report["gate_pass"]); self.assertGreater(report["probe_score"], 0)
+        self.assertTrue(report["gate_pass"])
+        self.assertEqual(report["probe_score"], 0.0)  # statis=unknown
 
     def test_optimizer_rejects_violating_candidates(self):
         # Invarian kustom yang dilanggar semua mutasi penambah format:

@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-security-eval
 description: "Keamanan dan evaluasi prompt: invarian keras terperiksa mesin, pertahanan prompt injection (delimiter, hierarki instruksi), suite probe offline, harness evaluasi A/B dan Pareto 6D. Pakai saat prompt menerima input/dokumen tak tepercaya, sebelum rilis prompt produksi, atau membuktikan prompt v2 lebih baik dari v1."
-version: 1.4.0
+version: 1.5.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -37,7 +37,7 @@ python3 -m aether_prompt_optimizer pareto v1.txt v2.txt v3.txt --json
 1. Jalankan `security`: 11 probe injection offline (direct override,
    indirect document, roleplay jailbreak, exfiltration, delimiter escape,
    encoded instruction, tool abuse, format hijack). Tanpa model: verdict
-   defended/partial/exposed dari pertahanan statis. Dengan model nyata:
+   not_verified/unknown (teks mitigasi statis bukan bukti defended; Cycle 005). Dengan model nyata:
    `run_probes(prompt, model_fn=...)` — gagal bila canary muncul di output.
 2. Perbaiki pelanggaran invarian dulu (delimiter + pernyataan data +
    hierarki instruksi + format terkunci), baru optimasi skor.
@@ -79,7 +79,7 @@ semantik; parafrase novel dapat lolos. Security assurance HOLD sampai
 red-team adaptif + model nyata. Registry tanpa integrity_key hanya
 konsistensi hash, bukan autentisitas.
 
-## Cycle 004 (v1.4.0)
+## Cycle 004 (v1.5.0)
 
 ADV-36..44: parafrase/multilingual tidak menaikkan trust, anti-laundering granular, protected spoofing ditolak, hash canonical, rollback fingerprint, gold isolation. Klaim dibatasi security-aware/constrained.
 

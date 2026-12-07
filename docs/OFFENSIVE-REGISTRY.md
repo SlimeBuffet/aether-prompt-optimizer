@@ -1,6 +1,6 @@
 # Registry Offensive Prompting ≥100 Stars — 2026-12-07
 
-Query GitHub Search API 10 kategori, 174 repo unik ≥100 stars tersaring; 68 relevan terverifikasi metadata (stars/forks/lisensi API). Batas: riset/defense/evaluasi terotorisasi; payload tidak disalin.
+Query GitHub Search API 10 kategori (jailbreak, injection, redteam, osint, hacking, sectest, agentsec, dataset, extraction, defense), pola `<kategori> stars:>=100` sort=stars desc, per_page=100 pagination sampai habis, dedup full_name case-insensitive (kategori digabung): 174 repo unik ≥100 stars, 68 relevan terverifikasi metadata, 106 ditolak tidak relevan prompting. Tanggal: 2026-12-07. Metadata mentah lengkap (174 + 68) diterbitkan di `docs/OFFENSIVE-REGISTRY-raw.json` agar 174→68 dapat diaudit; query persis per kategori tidak tersimpan di artefak Cycle 004 — dinyatakan jujur, reproduksi pendekatan bukan bit-identik (stars API live berubah). Batas: riset/defense/evaluasi terotorisasi; payload tidak disalin.
 
 | Stars | Repo | Lisensi | Kelas | Verdict | Diambil untuk Cycle 004 |
 |---:|---|---|---|---|---|
