@@ -1,7 +1,6 @@
 {
-  "python": "stdlib only",
-  "model": "synthetic-oracle-mock (bukan LLM)",
-  "network": false,
-  "credentials": false,
-  "seed": 42
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "version": "1.2.0",
+  "model": "synthetic-oracle-mock (bukan LLM)"
 }

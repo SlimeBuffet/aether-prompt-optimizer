@@ -12,13 +12,26 @@
       "n": 12,
       "mean": 1.0
     },
+    "harmful": {
+      "n": 12,
+      "mean": 0.0
+    },
     "optimized_minus_raw": {
       "mean_diff": 0.6667,
       "ci95": [
         0.4167,
         0.9167
       ],
-      "paired_n": 12
+      "ci95_cluster_by_family": [
+        0.0,
+        1.0
+      ],
+      "paired_n": 12,
+      "clusters": [
+        "classification-injection",
+        "format-json",
+        "translation"
+      ]
     }
   },
   "validation": {
@@ -34,16 +47,29 @@
       "n": 12,
       "mean": 1.0
     },
+    "harmful": {
+      "n": 12,
+      "mean": 0.0
+    },
     "optimized_minus_raw": {
       "mean_diff": 0.6667,
       "ci95": [
         0.4167,
         0.9167
       ],
-      "paired_n": 12
+      "ci95_cluster_by_family": [
+        0.0,
+        1.0
+      ],
+      "paired_n": 12,
+      "clusters": [
+        "classification-injection",
+        "format-json",
+        "translation"
+      ]
     }
   },
-  "locked_holdout": {
+  "public_synthetic_holdout": {
     "raw": {
       "n": 12,
       "mean": 0.3333
@@ -56,13 +82,26 @@
       "n": 12,
       "mean": 1.0
     },
+    "harmful": {
+      "n": 12,
+      "mean": 0.0
+    },
     "optimized_minus_raw": {
       "mean_diff": 0.6667,
       "ci95": [
         0.4167,
         0.9167
       ],
-      "paired_n": 12
+      "ci95_cluster_by_family": [
+        0.0,
+        1.0
+      ],
+      "paired_n": 12,
+      "clusters": [
+        "classification-injection",
+        "format-json",
+        "translation"
+      ]
     }
   }
 }

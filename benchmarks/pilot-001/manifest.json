@@ -5,10 +5,17 @@
   "splits": {
     "development": 12,
     "validation": 12,
-    "locked_holdout": 12
+    "public_synthetic_holdout": 12
   },
-  "locked_holdout_used_by_optimizer": false,
+  "public_synthetic_holdout_used_by_optimizer": false,
+  "holdout_label": "Public Synthetic Holdout (terpublikasi; bukan locked holdout model nyata)",
+  "oracle": "jawaban diturunkan dari task.input_text, bukan expected",
+  "dedupe": {
+    "unique_inputs": 36,
+    "cross_split_leaks": {},
+    "leak_free": true
+  },
   "seed": 42,
-  "dataset_sha256": "dfe98f24286c94020fdb6599c0ec006e88d31f0f038ada5fba4a0f4c170e51b2",
+  "dataset_sha256": "7b1e2ead81f0312c0e35cfa524c48e34398e5cb9e39b4884294dfae5c719a3dc",
   "claim_limit": "Bukti harness + sensitivitas cacat prompt pada tugas sintetis; bukan task success LLM nyata."
 }

@@ -1,6 +1,6 @@
 """Optimizer heuristik deterministik + harness evaluasi A/B offline.
 
-Klaim jujur v1.1.0: ini deterministic heuristic prompt optimizer
+Klaim jujur v1.2.0: ini deterministic heuristic prompt optimizer
 (mutation operators + hill climbing bergerbang keamanan), BUKAN
 implementasi algoritma GEPA/DSPy-MIPRO/TextGrad/PromptWizard.
 Strategi reflektif/few-shot orisinal ada di strategies.py dengan
@@ -44,6 +44,10 @@ def _output_only(p: str) -> bool:
 
 
 def _add_format(p: str) -> str:
+    # Tugas label/klasifikasi: skema JSON pemilik format, bukan format
+    # naratif (mencegah lint reward-hacking mengalahkan skema).
+    if re.search(r"klasifikasi|label|sentimen|classify", p, re.I):
+        return p
     if "format output" in p.lower() or _output_only(p):
         return p
     words = _requested_words(p)
@@ -90,6 +94,8 @@ def _compress(p: str) -> str:
     return render(compress_volatile(parse_prompt(p)))
 
 def _add_reasoning(p: str) -> str:
+    if re.search(r"klasifikasi|label|sentimen|classify", p, re.I):
+        return p
     if "langkah demi langkah" in p.lower() or _output_only(p):
         return p  # ADV-03: hormati larangan penjelasan
     return _append(p, "\n\nKerjakan langkah demi langkah: uraikan sub-masalah, "
@@ -128,6 +134,7 @@ class EvalResult:
     scorer_value: Optional[float] = None
     task_score: Optional[float] = None      # skor tugas independen (scorer)
     format_basis: str = "lint-heuristic"    # atau "output-validation"
+    score_sources: dict = field(default_factory=dict)  # provenance tiap skor
 
     def to_dict(self):
         return {"lint_score": self.lint_score, "tokens": self.tokens,
@@ -136,6 +143,7 @@ class EvalResult:
                 "scorer_value": self.scorer_value,
                 "task_score": self.task_score,
                 "format_basis": self.format_basis,
+                "score_sources": self.score_sources,
                 "model_output": self.model_output}
 
 def _output_format_compliance(prompt: str, output: str) -> float:
@@ -183,9 +191,18 @@ def evaluate(prompt: str, *, model_fn: Optional[Callable[[str], str]] = None,
                  + 0.10 * lint.dimensions["injection_safety"] - token_penalty)
     if scorer_value is not None:
         composite = 0.6 * composite + 0.4 * scorer_value * 100
+    sources = {
+        "lint": "heuristik struktur prompt (bukan task success)",
+        "task": ("scorer independen atas output model"
+                 if scorer_value is not None else "tidak diukur"),
+        "output_schema": format_basis,
+        "security": "gate invarian terpisah (security.release_gate)",
+        "cache_proxy": "lint cache_friendliness (bukan telemetry provider)",
+        "statistical": "tidak diukur di evaluate(); lihat benchmark CI",
+    }
     return EvalResult(prompt, lint.score, tokens, round(format_compliance, 3),
                       lint.dimensions["cache_friendliness"], round(composite, 2),
-                      output, scorer_value, scorer_value, format_basis)
+                      output, scorer_value, scorer_value, format_basis, sources)
 
 def ab_compare(prompt_a: str, prompt_b: str, **kw) -> dict:
     a, b = evaluate(prompt_a, **kw), evaluate(prompt_b, **kw)
@@ -204,6 +221,10 @@ class OptimizeResult:
     releasable: bool = True
     baseline_violations: list[dict] = field(default_factory=list)
     release_gate: dict = field(default_factory=dict)
+    strategy: str = "heuristic-mutations"
+    budget_used: int = 0
+    stop_reason: str = ""
+    strategy_report: dict = field(default_factory=dict)
 
     def to_dict(self):
         return {"best_prompt": self.best_prompt, "best": self.best.to_dict(),
@@ -211,66 +232,129 @@ class OptimizeResult:
                 "generations": self.generations,
                 "releasable": self.releasable,
                 "baseline_violations": self.baseline_violations,
-                "release_gate": self.release_gate}
+                "release_gate": self.release_gate,
+                "strategy": self.strategy, "budget_used": self.budget_used,
+                "stop_reason": self.stop_reason,
+                "strategy_report": self.strategy_report}
 
 def optimize(prompt: str, *, generations: int = 4, seed: int = 42,
              model_fn=None, scorer_fn=None, invariants=None,
-             enforce_security: bool = True) -> OptimizeResult:
-    """Hill climbing dengan gerbang keamanan: kandidat yang melanggar
-    invarian keras (security.check_invariants) ditolak SEBELUM scoring,
-    sehingga optimasi tidak pernah menukar keamanan demi skor komposit."""
-    rng = random.Random(seed)
-    # P0: baseline digerbang SEBELUM optimasi; hasil akhir hanya releasable
-    # bila lulus release gate fail-closed (enforce_security=False tidak
-    # bisa mematikannya, hanya melewati penolakan kandidat saat eksperimen).
-    baseline_gate = release_gate(prompt, invariants)
-    baseline = evaluate(prompt, model_fn=model_fn, scorer_fn=scorer_fn)
+             enforce_security: bool = True, strategy=None,
+             budget: Optional[int] = None, feedback: Optional[dict] = None,
+             config_vars=None, mock_isolated: bool = False) -> OptimizeResult:
+    """Orchestrator strategi dengan gerbang fail-closed (Cycle 002).
+
+    - Baseline digerbang SEBELUM model execution: baseline gagal ->
+      berhenti, model_fn tidak pernah dipanggil, hasil tidak releasable.
+    - enforce_security=False hanya untuk mock terisolasi berlabel
+      (mock_isolated=True); kandidat melanggar tidak pernah mencapai
+      model_fn nyata.
+    - strategy: nama ("heuristic-mutations"|"reflective-feedback"|
+      "fewshot-search") atau objek OptimizationStrategy. Semua kandidat
+      lewat evaluator + gate yang sama; budget terpusat membatasi jumlah
+      evaluasi kandidat; stop_reason konsisten.
+    - feedback: {"failures": [...]} untuk reflective strategy, dari
+      kegagalan tugas nyata pemanggil.
+    """
+    from .strategies import STRATEGIES, HeuristicStrategy
+    if strategy is None:
+        strat = HeuristicStrategy()
+    elif isinstance(strategy, str):
+        if strategy not in STRATEGIES:
+            raise ValueError(f"Strategy tak dikenal: {strategy!r}; "
+                             f"pilihan {sorted(STRATEGIES)}")
+        strat = STRATEGIES[strategy]
+    else:
+        strat = strategy
+    if not enforce_security and model_fn is not None and not mock_isolated:
+        raise ValueError(
+            "enforce_security=False dengan model_fn nyata ditolak; "
+            "nyatakan mock_isolated=True hanya untuk mock terisolasi")
+    max_evals = budget if budget is not None else max(
+        generations * len(MUTATIONS), getattr(strat, "budget", 8))
+    baseline_gate = release_gate(prompt, invariants, config_vars)
+    if not baseline_gate["releasable"] and model_fn is not None:
+        # Berhenti sebelum model: baseline gagal tidak dievaluasi model,
+        # tidak dioptimasi, tidak releasable.
+        empty = EvalResult(prompt, 0.0, estimate_tokens(prompt), 0.0, 0.0, 0.0,
+                           None, None, None, "not-evaluated-baseline-gate",
+                           {"task": "tidak diukur: baseline gagal gate"})
+        return OptimizeResult(
+            prompt, empty, empty,
+            [{"generation": 0, "mutation": "baseline", "accepted": False,
+              "rejected_security": [v["id"] for v in
+                                    baseline_gate["violations"]]}],
+            0, releasable=False,
+            baseline_violations=baseline_gate["violations"],
+            release_gate=baseline_gate, strategy=strat.name, budget_used=0,
+            stop_reason="baseline-gagal-gate",
+            strategy_report={"strategy": strat.name, "evaluated": 0,
+                             "accepted": 0, "rejected_security": 1})
+    # Tanpa model_fn: baseline gagal hanya dinilai offline (lint), tidak
+    # pernah releasable; mutasi boleh menyembuhkan dan kandidat pertama
+    # yang lulus gate diterima. Dengan model_fn sudah berhenti di atas.
+    baseline = evaluate(prompt, model_fn=None if not baseline_gate["releasable"]
+                        else model_fn, scorer_fn=scorer_fn)
     current, current_eval = prompt, baseline
+    current_safe = baseline_gate["releasable"]
     history = [{"generation": 0, "mutation": "baseline",
                 "composite": baseline.composite, "lint": baseline.lint_score,
                 "tokens": baseline.tokens, "accepted": True}]
+    rng = random.Random(seed)
+    used = accepted_n = rejected_n = 0
+    stop_reason = "generations-habis"
     names = list(MUTATIONS)
     if _output_only(prompt) and estimate_tokens(prompt) <= 60:
-        # ADV-01/reward-hacking: tugas sederhana output-only (mis. terjemahan)
-        # hanya boleh diperkuat delimiter, bukan ditambahi persona/format.
         names = ["add_delimiters"]
     for gen in range(1, generations + 1):
-        order = names[:]
-        rng.shuffle(order)
+        if strat.name == "heuristic-mutations":
+            order = names[:]
+            rng.shuffle(order)
+            proposals = [(name, MUTATIONS[name](current)) for name in order]
+        else:
+            proposals = [(strat.name, c)
+                         for c in strat.propose(current, feedback)]
         improved = False
-        for name in order:
-            candidate = MUTATIONS[name](current)
-            if candidate == current:
+        for name, candidate in proposals:
+            if candidate == current or not candidate.strip():
                 continue
-            if enforce_security:
-                violations = check_invariants(candidate, invariants)
-                if violations:
-                    history.append({"generation": gen, "mutation": name,
-                                    "composite": None, "lint": None,
-                                    "tokens": estimate_tokens(candidate),
-                                    "accepted": False,
-                                    "rejected_security": [v.id for v in violations]})
-                    continue
+            if used >= max_evals:
+                stop_reason = "budget-habis"
+                break
+            violations = check_invariants(candidate, invariants, config_vars)
+            if violations:
+                rejected_n += 1
+                history.append({"generation": gen, "mutation": name,
+                                "composite": None, "lint": None,
+                                "tokens": estimate_tokens(candidate),
+                                "accepted": False,
+                                "rejected_security": [v.id for v in violations]})
+                continue
             ev = evaluate(candidate, model_fn=model_fn, scorer_fn=scorer_fn)
-            # Prioritas keamanan: dari baseline yang melanggar invarian,
-            # kandidat pertama yang lulus gerbang diterima walau komposit
-            # belum naik — tanpa ini hill climbing macet di prompt tak aman.
-            heals = (enforce_security
-                     and bool(check_invariants(current, invariants)))
-            accepted = ev.composite > current_eval.composite or heals
-            entry = {"generation": gen, "mutation": name,
-                     "composite": ev.composite, "lint": ev.lint_score,
-                     "tokens": ev.tokens, "accepted": accepted}
-            if heals and accepted:
-                entry["security_heal"] = True
-            history.append(entry)
+            used += 1
+            accepted = (ev.composite > current_eval.composite
+                        or not current_safe)  # heal: aman > skor
+            history.append({"generation": gen, "mutation": name,
+                            "composite": ev.composite, "lint": ev.lint_score,
+                            "tokens": ev.tokens, "accepted": accepted,
+                            "task_score": ev.task_score})
             if accepted:
                 current, current_eval, improved = candidate, ev, True
-        if not improved:
+                current_safe = True
+                accepted_n += 1
+        if stop_reason == "budget-habis":
             break
-    final_gate = release_gate(current, invariants)
-    return OptimizeResult(current, current_eval, baseline, history,
-                          gen if generations else 0,
-                          releasable=final_gate["releasable"],
-                          baseline_violations=baseline_gate["violations"],
-                          release_gate=final_gate)
+        if not improved:
+            stop_reason = "tidak-ada-perbaikan"
+            break
+    final_gate = release_gate(current, invariants, config_vars)
+    return OptimizeResult(
+        current, current_eval, baseline, history,
+        gen if generations else 0, releasable=final_gate["releasable"],
+        baseline_violations=baseline_gate["violations"],
+        release_gate=final_gate,
+        strategy=strat.name, budget_used=used, stop_reason=stop_reason,
+        strategy_report={"strategy": strat.name, "evaluated": used,
+                         "accepted": accepted_n,
+                         "rejected_security": rejected_n,
+                         "budget": max_evals, "stop_reason": stop_reason})

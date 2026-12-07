@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-techniques
 description: "Taksonomi dan pemilihan teknik prompting dari 48 repo inti + registry 502 repo: struktur, role, few-shot, CoT/self-consistency/ToT, ReAct, RAG grounding, structured output, konflik antar-teknik. Pakai saat memilih teknik untuk tugas baru atau menjelaskan trade-off teknik prompt."
-version: 1.1.0
+version: 1.2.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -64,6 +64,10 @@ diambil dari sumber berlisensi bersih (dair-ai MIT, promptslab Apache-2.0,
 dsb.). Koleksi system-prompt leak hanya pelajaran struktur, isinya tidak
 disalin. Klaim komunitas wajib diukur sendiri sebelum diadopsi.
 
-## Cycle 001 (v1.1.0)
+## Cycle 001 (v1.2.0)
 
 Optimizer adalah heuristik deterministik, bukan GEPA/DSPy/TextGrad/PromptWizard. Baseline+kandidat wajib lulus release gate fail-closed; prompt non-releasable tidak boleh diterbitkan. Benchmark pilot-001 sintetis bukan bukti LLM nyata. Lihat `repo/benchmarks/pilot-001/` dan `repo/docs/PROVENANCE.md`.
+
+## Cycle 002 (v1.2.0)
+
+Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum model; skor dipisah sumbernya; optimize(strategy=, budget=); Public Synthetic Holdout; harness LLM nyata BLOCKED tanpa akses model.

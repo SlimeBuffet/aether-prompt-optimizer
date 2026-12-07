@@ -1,7 +1,7 @@
 ---
 name: aether-prompt-security-eval
 description: "Keamanan dan evaluasi prompt: invarian keras terperiksa mesin, pertahanan prompt injection (delimiter, hierarki instruksi), suite probe offline, harness evaluasi A/B dan Pareto 6D. Pakai saat prompt menerima input/dokumen tak tepercaya, sebelum rilis prompt produksi, atau membuktikan prompt v2 lebih baik dari v1."
-version: 1.1.0
+version: 1.2.0
 license: MIT (sintesis orisinal AETHER/SALSA)
 ---
 
@@ -62,6 +62,10 @@ promptbench (arsip) dan sumber NC tidak diadopsi. Payload probe di toolkit
 orisinal ringkas, bukan salinan suite pihak ketiga. Probe offline bukan
 bukti keamanan terhadap serangan adaptif — nyatakan batas ini di laporan.
 
-## Cycle 001 (v1.1.0)
+## Cycle 001 (v1.2.0)
 
 Optimizer adalah heuristik deterministik, bukan GEPA/DSPy/TextGrad/PromptWizard. Baseline+kandidat wajib lulus release gate fail-closed; prompt non-releasable tidak boleh diterbitkan. Benchmark pilot-001 sintetis bukan bukti LLM nyata. Lihat `repo/benchmarks/pilot-001/` dan `repo/docs/PROVENANCE.md`.
+
+## Cycle 002 (v1.2.0)
+
+Trust dari provenance eksplisit (bukan kata teks); baseline digerbang sebelum model; skor dipisah sumbernya; optimize(strategy=, budget=); Public Synthetic Holdout; harness LLM nyata BLOCKED tanpa akses model.

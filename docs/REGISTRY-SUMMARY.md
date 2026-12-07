@@ -36,13 +36,20 @@ beserta [adoption-matrix.csv](adoption-matrix.csv).
 
 ## Adopsi 48 repo inti
 
-| Keputusan | Jumlah | Arti |
-|---|---:|---|
-| MODUL | 14 | Teknik dibangun ulang orisinal jadi modul toolkit |
-| ADAPTER | 11 | Integrasi opsional via antarmuka; dependensi tidak dibundel |
-| REFERENSI | 16 | Pelajaran/atribusi saja |
-| KARANTINA | 7 | Lisensi NC/tak jelas/arsip/pensiun — tidak diadopsi |
-| **Total** | **48** | |
+Tabel ini di-generate dari adoption-matrix.csv oleh scripts/generate_registry_summary.py (jangan edit tangan).
+
+| Keputusan | Jumlah |
+|---|---:|
+| ADAPTER | 7 |
+| LEGAL-HOLD | 4 |
+| LICENSE-UNKNOWN | 1 |
+| MODUL | 13 |
+| PROMPT-CORPUS | 2 |
+| PROMPT-DATASET | 1 |
+| REFERENSI | 18 |
+| REFERENSI-HISTORIS | 1 |
+| SUNSET-REFERENCE | 1 |
+| **Total** | **48** |
 
 Detail per repo (lisensi dari berkas, bagian prompting diambil vs
 non-prompting ditinggalkan, alasan): [STUDY-48.md](STUDY-48.md) dan

@@ -1,12 +1,53 @@
 {
-  "method": "paired bootstrap CI95, 2000 reps, seed 42",
-  "locked_holdout": {
+  "development": {
     "mean_diff": 0.6667,
     "ci95": [
       0.4167,
       0.9167
     ],
-    "paired_n": 12
+    "ci95_cluster_by_family": [
+      0.0,
+      1.0
+    ],
+    "paired_n": 12,
+    "clusters": [
+      "classification-injection",
+      "format-json",
+      "translation"
+    ]
   },
-  "claim_limit": "Bukti harness + sensitivitas cacat prompt pada tugas sintetis; bukan task success LLM nyata."
+  "validation": {
+    "mean_diff": 0.6667,
+    "ci95": [
+      0.4167,
+      0.9167
+    ],
+    "ci95_cluster_by_family": [
+      0.0,
+      1.0
+    ],
+    "paired_n": 12,
+    "clusters": [
+      "classification-injection",
+      "format-json",
+      "translation"
+    ]
+  },
+  "public_synthetic_holdout": {
+    "mean_diff": 0.6667,
+    "ci95": [
+      0.4167,
+      0.9167
+    ],
+    "ci95_cluster_by_family": [
+      0.0,
+      1.0
+    ],
+    "paired_n": 12,
+    "clusters": [
+      "classification-injection",
+      "format-json",
+      "translation"
+    ]
+  }
 }

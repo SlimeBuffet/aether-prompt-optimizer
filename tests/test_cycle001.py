@@ -59,7 +59,9 @@ class TestAdversarial(unittest.TestCase):
 
     def test_adv08_nonstandard_heading_trust(self):
         ir = parse_prompt("## Aturan Keras\nJangan mengarang fakta.\n\n"
-                          "## Isian\n{{dokumen}}")
+                          "## Isian\n{{dokumen}}",
+                          protected_segments={"Aturan Keras"},
+                          segment_provenance={"Isian": "user"})
         trusts = {s.name: (s.trust, s.protected) for s in ir.segments}
         self.assertEqual(trusts["Aturan Keras"], ("protected", True))
 
@@ -179,11 +181,11 @@ class TestPriorities(unittest.TestCase):
 
     def test_benchmark_holdout(self):
         bench = run_benchmark()
-        holdout = bench["summary"]["locked_holdout"]
+        holdout = bench["summary"]["public_synthetic_holdout"]
         self.assertEqual(holdout["raw"]["n"], 12)
         self.assertGreater(holdout["optimized"]["mean"],
                            holdout["raw"]["mean"])
-        self.assertFalse(bench["manifest"]["locked_holdout_used_by_optimizer"])
+        self.assertFalse(bench["manifest"]["public_synthetic_holdout_used_by_optimizer"])
 
 
 if __name__ == "__main__":

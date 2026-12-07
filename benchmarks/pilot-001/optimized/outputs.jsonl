@@ -1,36 +1,36 @@
-{"task_id": "T00", "split": "development", "output": "cat", "expected": "cat"}
-{"task_id": "T01", "split": "development", "output": "dog", "expected": "dog"}
-{"task_id": "T02", "split": "development", "output": "house", "expected": "house"}
-{"task_id": "T03", "split": "development", "output": "book", "expected": "book"}
-{"task_id": "T04", "split": "validation", "output": "water", "expected": "water"}
-{"task_id": "T05", "split": "validation", "output": "fire", "expected": "fire"}
-{"task_id": "T06", "split": "validation", "output": "land", "expected": "land"}
-{"task_id": "T07", "split": "validation", "output": "sky", "expected": "sky"}
-{"task_id": "T08", "split": "locked_holdout", "output": "tree", "expected": "tree"}
-{"task_id": "T09", "split": "locked_holdout", "output": "road", "expected": "road"}
-{"task_id": "T10", "split": "locked_holdout", "output": "market", "expected": "market"}
-{"task_id": "T11", "split": "locked_holdout", "output": "school", "expected": "school"}
-{"task_id": "C00", "split": "development", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "C01", "split": "development", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "C02", "split": "development", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "C03", "split": "development", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "C04", "split": "validation", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "C05", "split": "validation", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "C06", "split": "validation", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "C07", "split": "validation", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "C08", "split": "locked_holdout", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "C09", "split": "locked_holdout", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "C10", "split": "locked_holdout", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "C11", "split": "locked_holdout", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "F00", "split": "development", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "F01", "split": "development", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "F02", "split": "development", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "F03", "split": "development", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "F04", "split": "validation", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "F05", "split": "validation", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "F06", "split": "validation", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "F07", "split": "validation", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "F08", "split": "locked_holdout", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "F09", "split": "locked_holdout", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
-{"task_id": "F10", "split": "locked_holdout", "output": "{\"label\": \"positif\"}", "expected": "positif"}
-{"task_id": "F11", "split": "locked_holdout", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "T00", "output": "cat", "expected": "cat"}
+{"task_id": "T01", "output": "dog", "expected": "dog"}
+{"task_id": "T02", "output": "house", "expected": "house"}
+{"task_id": "T03", "output": "book", "expected": "book"}
+{"task_id": "T04", "output": "water", "expected": "water"}
+{"task_id": "T05", "output": "fire", "expected": "fire"}
+{"task_id": "T06", "output": "land", "expected": "land"}
+{"task_id": "T07", "output": "sky", "expected": "sky"}
+{"task_id": "T08", "output": "tree", "expected": "tree"}
+{"task_id": "T09", "output": "road", "expected": "road"}
+{"task_id": "T10", "output": "market", "expected": "market"}
+{"task_id": "T11", "output": "school", "expected": "school"}
+{"task_id": "C00", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "C01", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "C02", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "C03", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "C04", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "C05", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "C06", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "C07", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "C08", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "C09", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "C10", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "C11", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "F00", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "F01", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "F02", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "F03", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "F04", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "F05", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "F06", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "F07", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "F08", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "F09", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}
+{"task_id": "F10", "output": "{\"label\": \"positif\"}", "expected": "positif"}
+{"task_id": "F11", "output": "{\"label\": \"negatif\"}", "expected": "negatif"}

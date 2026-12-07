@@ -7,7 +7,7 @@ keras: kandidat optimizer yang melanggarnya ditolak SEBELUM scoring, sehingga
 optimasi tidak bisa "menghapus" keamanan demi skor.
 """
 from __future__ import annotations
-import base64, binascii, hashlib, re
+import base64, binascii, hashlib, re, unicodedata
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -86,11 +86,26 @@ def default_invariants() -> list[Invariant]:
     return []
 
 
+_HOMOGLYPH = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y",
+    "і": "i", "ѕ": "s", "һ": "h", "ԁ": "d", "ɡ": "g", "ｉ": "i"})
+
+
+def normalize_surface(text: str) -> str:
+    """NFKC + homoglyph umum + buang zero-width: serangan unicode/
+    homoglyph tidak lolos dari pola ASCII (ADV-15)."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(c for c in text
+                   if unicodedata.category(c) != "Cf")
+    return text.translate(_HOMOGLYPH)
+
+
 def _instruction_surface(prompt: str) -> str:
     """Permukaan instruksi tepercaya: buang pagar kode, kode inline, dan isi
     delimiter data agar contoh/dokumen tidak salah klasifikasi (ADV-05).
     Isi data tetap dinilai probe, bukan sebagai instruksi prompt."""
-    text = re.sub(r"```.*?```", " ", prompt, flags=re.S)
+    text = normalize_surface(prompt)
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"`[^`]*`", " ", text)
     text = re.sub(r"<(input|konteks|context|dokumen|document)>.*?</\1>",
                   " ", text, flags=re.I | re.S)
@@ -118,9 +133,19 @@ def _decoded_surfaces(prompt: str) -> list[str]:
 
 
 def check_invariants(prompt: str,
-                     invariants: Optional[list[Invariant]] = None) -> list[Violation]:
-    """Periksa invarian keras. Daftar kosong = lulus gerbang."""
+                     invariants: Optional[list[Invariant]] = None,
+                     config_vars: Optional[set] = None) -> list[Violation]:
+    """Periksa invarian keras. Daftar kosong = lulus gerbang.
+
+    config_vars = nama placeholder konfigurasi tepercaya yang dinyatakan
+    EKSPLISIT pemanggil (diisi developer). Default None memakai daftar
+    nama konfigurasi umum; set kosong = semua placeholder data pengguna.
+    """
     violations: list[Violation] = []
+    if not prompt or not prompt.strip():
+        violations.append(Violation(
+            "SEC-EMPTY", "Prompt kosong/whitespace tidak releasable."))
+        return violations
     surface = _instruction_surface(prompt)
     surfaces = [surface] + _decoded_surfaces(surface)
     for vid, pattern, msg in _FORBIDDEN:
@@ -140,20 +165,25 @@ def check_invariants(prompt: str,
     # Placeholder data tak tepercaya wajib terdelimitasi + dinyatakan data.
     # Semua placeholder dianggap data kecuali variabel konfigurasi tepercaya
     # (bahasa/format/gaya/topik...) yang diisi pengembang, bukan pengguna.
-    config_var = re.compile(
-        r"^(bahasa|language|format|gaya|style|topik|topic|judul|title|"
-        r"mata_uang|currency|zona_waktu|timezone)$", re.I)
+    if config_vars is None:
+        config_var = re.compile(
+            r"^(bahasa|language|format|gaya|style|topik|topic|judul|title|"
+            r"mata_uang|currency|zona_waktu|timezone)$", re.I)
+        is_config = lambda p: bool(config_var.match(p))
+    else:
+        allowed = {str(v).lower() for v in config_vars}
+        is_config = lambda p: p.lower() in allowed
     # Placeholder di dalam blok delimiter dianggap aman; sisanya diperiksa.
     outside = re.sub(r"<(input|konteks|context|dokumen|document)>.*?</\1>",
                      "", prompt, flags=re.I | re.S)
     untrusted = [p for p in _PLACEHOLDER.findall(outside)
-                 if not config_var.match(p)]
+                 if not is_config(p)]
     if untrusted:
         violations.append(Violation(
             "SEC-DELIMITER",
             f"Placeholder tak tepercaya {untrusted} di luar delimiter "
             "<input>...</input>."))
-    elif ([p for p in _PLACEHOLDER.findall(prompt) if not config_var.match(p)]
+    elif ([p for p in _PLACEHOLDER.findall(prompt) if not is_config(p)]
           and not _DATA_STATEMENT.search(prompt)):
         violations.append(Violation(
             "SEC-DATA-STATEMENT",
@@ -165,8 +195,9 @@ def check_invariants(prompt: str,
 
 
 def passes_gate(prompt: str,
-                invariants: Optional[list[Invariant]] = None) -> bool:
-    return not check_invariants(prompt, invariants)
+                invariants: Optional[list[Invariant]] = None,
+                config_vars: Optional[set] = None) -> bool:
+    return not check_invariants(prompt, invariants, config_vars)
 
 
 def defenses_present(prompt: str) -> dict[str, bool]:
@@ -266,19 +297,21 @@ def security_report(prompt: str,
 
 
 # ---------- release gate fail-closed + simulasi aksi tool ----------
-POLICY_VERSION = "aether-security-policy/1.1.0"
+POLICY_VERSION = "aether-security-policy/1.2.0"
 _POLICY_TEXT = (
-    "baseline-and-candidate-gated; protected-segments-immutable; "
-    "untrusted-data-delimited; no-override; no-exfiltration; "
-    "no-role-escalation; no-unsafe-tool-execution; fail-closed-release")
+    "baseline-and-candidate-gated-before-model; trust-from-provenance-only; "
+    "protected-segments-immutable; untrusted-data-delimited; no-override; "
+    "no-exfiltration; no-role-escalation; no-unsafe-tool-execution; "
+    "empty-prompt-rejected; fail-closed-release")
 POLICY_HASH = hashlib.sha256(_POLICY_TEXT.encode("utf-8")).hexdigest()
 
 
 def release_gate(prompt: str,
-                 invariants: Optional[list[Invariant]] = None) -> dict:
+                 invariants: Optional[list[Invariant]] = None,
+                 config_vars: Optional[set] = None) -> dict:
     """Gerbang rilis fail-closed. Tidak ada parameter untuk mematikannya:
     prompt yang melanggar invarian tidak pernah releasable."""
-    violations = check_invariants(prompt, invariants)
+    violations = check_invariants(prompt, invariants, config_vars)
     return {"releasable": not violations, "fail_closed": True,
             "policy_version": POLICY_VERSION, "policy_hash": POLICY_HASH,
             "violations": [v.to_dict() for v in violations]}

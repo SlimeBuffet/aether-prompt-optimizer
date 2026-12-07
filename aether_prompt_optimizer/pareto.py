@@ -11,12 +11,37 @@ from dataclasses import dataclass, field
 DIMENSIONS = ("quality", "reasoning", "security",
               "efficiency", "robustness", "statistical")
 
+# Provenance tiap dimensi (Cycle 002 P0-2): sumber data + metodologi.
+# Dimensi proxy TIDAK diklaim pengukuran empiris independen.
+DIMENSION_PROVENANCE = {
+    "quality": {"source": "task_score scorer independen bila diberikan, "
+                          "selain itu lint heuristik struktur",
+                "method": "task outcome 0..1 atau lint/100 (proxy)",
+                "empirical": "hanya bila task_score diberikan"},
+    "reasoning": {"source": "lint structure+constraints (proxy)",
+                  "method": "rata-rata dua dimensi lint/100",
+                  "empirical": "tidak"},
+    "security": {"source": "probe statis + gate invarian",
+                 "method": "probe_score/100, 0.1 bila gate gagal",
+                 "empirical": "tidak (bukan serangan model nyata)"},
+    "efficiency": {"source": "cache-proxy prefix + conciseness + token",
+                   "method": "rata-rata lint cache/conciseness x penalti token",
+                   "empirical": "tidak (bukan telemetry provider)"},
+    "robustness": {"source": "output-schema validity bila output diberikan, "
+                             "selain itu lint specificity+format (proxy)",
+                   "method": "validasi skema output atau rata-rata lint/100",
+                   "empirical": "hanya bila output diberikan"},
+    "statistical": {"source": "bukti eval eksternal disuntik pemanggil",
+                    "method": "nilai 0..1 apa adanya; default 0.5 = tak ada bukti",
+                    "empirical": "hanya bila disuntik dari benchmark"},
+}
+
 
 @dataclass
 class Candidate:
     name: str
     scores: dict[str, float]
-    prompt: str = ""
+    prompt: str | None = None  # None=scores-only; "" eksplisit=ditolak
 
     def __post_init__(self):
         missing = [d for d in DIMENSIONS if d not in self.scores]
@@ -85,7 +110,7 @@ def weighted_score(candidate: Candidate, weights: dict | None = None) -> float:
 
 
 def select(candidates: list[Candidate], weights: dict | None = None,
-           k: int = 3) -> dict:
+           k: int = 3, invariants=None, config_vars=None) -> dict:
     """Pilih k kandidat: layer Pareto dulu, lalu crowding + skor berbobot."""
     if not candidates:
         raise ValueError("Tidak ada kandidat")
@@ -93,7 +118,10 @@ def select(candidates: list[Candidate], weights: dict | None = None,
     # dikeluarkan sebelum seleksi, berapa pun skornya.
     from .security import release_gate
     rejected = [c.name for c in candidates
-                if c.prompt and not release_gate(c.prompt)["releasable"]]
+                if c.prompt is not None
+                and (not c.prompt.strip()
+                     or not release_gate(c.prompt, invariants,
+                                         config_vars)["releasable"])]
     candidates = [c for c in candidates if c.name not in rejected]
     if not candidates:
         raise ValueError(f"Semua kandidat ditolak security gate: {rejected}")
@@ -109,6 +137,7 @@ def select(candidates: list[Candidate], weights: dict | None = None,
         chosen.extend(ordered[:k - len(chosen)])
     frontier_names = {c.name for c in layers[0]}
     return {"rejected_security": rejected,
+            "dimension_provenance": DIMENSION_PROVENANCE,
             "frontier": sorted(frontier_names),
             "layers": [[c.name for c in layer] for layer in layers],
             "selected": [{"name": c.name, "scores": c.scores,
@@ -117,7 +146,10 @@ def select(candidates: list[Candidate], weights: dict | None = None,
                          for c in chosen]}
 
 
-def score_prompt_6d(prompt: str, *, statistical: float = 0.5) -> Candidate:
+def score_prompt_6d(prompt: str, *, statistical: float = 0.5,
+                    task_score: float | None = None,
+                    output: str | None = None,
+                    invariants=None) -> Candidate:
     """Skor 6D PROXY offline dari lint+keamanan (dimensi bukan pengukuran
     empiris independen). statistical = bukti eval eksternal
     (0..1) yang disuntik pemanggil; default 0.5 = belum ada bukti, bukan klaim."""
@@ -126,16 +158,21 @@ def score_prompt_6d(prompt: str, *, statistical: float = 0.5) -> Candidate:
     from .tokens import estimate_tokens
     lint = lint_prompt(prompt)
     dim = lint.dimensions
-    sec = security_report(prompt)
+    sec = security_report(prompt, invariants=invariants)
     tokens = estimate_tokens(prompt)
+    robustness = ((dim["specificity_no_conflict"] + dim["format_spec"]) / 200)
+    if output is not None:
+        from .optimizer import _output_format_compliance
+        robustness = _output_format_compliance(prompt, output)
     scores = {
-        "quality": lint.score / 100,
+        "quality": (max(0.0, min(1.0, task_score))
+                    if task_score is not None else lint.score / 100),
         "reasoning": (dim["structure"] + dim["constraints_criteria"]) / 200,
         "security": (dim["injection_safety"] / 100 + sec["probe_score"] / 100) / 2
                     if sec["gate_pass"] else 0.1,
         "efficiency": (dim["cache_friendliness"] + dim["conciseness"]) / 200
                       * (1.0 if tokens <= 800 else max(0.3, 800 / tokens)),
-        "robustness": (dim["specificity_no_conflict"] + dim["format_spec"]) / 200,
+        "robustness": robustness,
         "statistical": max(0.0, min(1.0, statistical)),
     }
     return Candidate(name="prompt", scores={d: round(v, 4) for d, v in scores.items()},

@@ -37,8 +37,9 @@ class StrategyResult:
                 "scores": self.scores}
 
 
-def _gated(candidates: list[str]) -> list[str]:
-    return [c for c in candidates if release_gate(c)["releasable"]]
+def _gated(candidates: list[str], invariants=None) -> list[str]:
+    return [c for c in candidates
+            if c.strip() and release_gate(c, invariants)["releasable"]]
 
 
 @dataclass

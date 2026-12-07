@@ -1,4 +1,4 @@
-# AETHER Prompt Optimizer v1.1.0
+# AETHER Prompt Optimizer v1.2.0
 
 Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
 dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
@@ -10,11 +10,11 @@ offline, registry prompt berversi semver, adapter opsional ekosistem, dan
 template profesional. **Python murni standard library** — tanpa dependensi
 eksternal, tanpa kredensial, tanpa panggilan jaringan.
 
-> **Klaim jujur v1.1.0 (Cycle 001)**: deterministic heuristic prompt
+> **Klaim jujur v1.2.0 (Cycle 002)**: deterministic heuristic prompt
 > optimizer + toolkit prompting teruji kontrak. BUKAN implementasi
 > GEPA/DSPy-MIPRO/TextGrad/PromptWizard, bukan validated optimizer pada
 > LLM nyata. Benchmark pilot-001 memakai mock deterministik sintetis
-> (locked holdout raw 0,333 -> optimized 1,000, CI95 selisih
+> (Public Synthetic Holdout raw 0,333 -> optimized 1,000, CI95 selisih
 > 0,417-0,917, n=12) — bukti harness/sensitivitas cacat prompt, bukan
 > task success model produksi. Skor lint adalah heuristik struktur;
 > task_score terpisah dari scorer independen.
@@ -256,8 +256,32 @@ MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 AETHER / SALSA.
 Security gate fail-closed untuk baseline+kandidat+registry+Pareto;
 trusted/untrusted/protected segments; kompresi hanya volatile
 tak-terlindungi; format compliance dari output aktual; benchmark
-pilot-001 dengan development/validation/locked holdout terpisah;
+pilot-001 dengan development/validation/Public Synthetic Holdout terpisah;
 provenance 79 query + hash registry di docs/PROVENANCE.md;
 THIRD_PARTY_LEDGER.csv, NOTICE, QUARANTINE.md; CI GitHub Actions.
 Sisa batas: belum ada evaluasi LLM nyata, telemetry cache provider,
 atau red-team adaptif — klaim efektivitas produksi BELUM dibuat.
+
+
+## Cycle 002 (v1.2.0) — Trustworthy Execution
+
+- Trust hanya dari provenance eksplisit pemanggil (`parse_prompt(...,
+  provenance=..., segment_provenance=..., protected_segments=...)`);
+  retrieved/user/tool/web/ringkasan LLM default untrusted, kata policy di
+  teks tidak menaikkan trust. Label trust bertentangan provenance ditolak.
+- Baseline digerbang sebelum model execution (gagal = berhenti, model
+  tidak dipanggil); `enforce_security=False` hanya mock terisolasi
+  berlabel; custom invariants konsisten optimize -> Pareto -> registry;
+  kandidat kosong ditolak; rollback lintas policy wajib diakui eksplisit.
+- Skor dipisah sumbernya (lint/task/output-schema/security/cache-proxy/
+  statistical) dengan provenance per dimensi Pareto.
+- `optimize(strategy=..., budget=..., feedback=...)` orchestrator strategi
+  dengan budget terpusat dan laporan per strategy.
+- Benchmark: oracle dari `input_text`, counterexample instruksi merusak,
+  dedupe lintas split, paired CI cluster per family; holdout publik
+  dinamai **Public Synthetic Holdout** (bukan locked holdout).
+- Harness LLM nyata `real_model.py` siap jalan (raw/manual/heuristic/
+  AETHER/external, LCB95 > delta dikunci muka, slot kalibrasi manusia);
+  tanpa akses model nyata statusnya BLOCKED — penahan jujur, bukan angka.
+- Ledger pihak ketiga: commit SHA snapshot 48/48 repo inti tercatat;
+  tabel adopsi REGISTRY-SUMMARY di-generate dari adoption-matrix.csv.

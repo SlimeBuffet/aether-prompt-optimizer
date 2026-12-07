@@ -1,4 +1,4 @@
-"""AETHER Prompt Optimizer v1.1.0 — toolkit prompting orisinal, stdlib murni.
+"""AETHER Prompt Optimizer v1.2.0 — toolkit prompting orisinal, stdlib murni.
 
 Gabungan teruji dari studi 48 repo inti prompting + registry 502 repo:
 lint, IR kanonis bertier, router teknik, optimizer bergerbang keamanan,
@@ -33,9 +33,12 @@ from .adapters import (ADAPTERS, AdapterUnavailable, list_adapters,
 from .strategies import (OptimizationStrategy, HeuristicStrategy,
                          ReflectiveStrategy, FewShotSearchStrategy, STRATEGIES)
 from .benchmark import run_benchmark
+from .real_model import (RealModelProtocol, run_real_model_benchmark, lcb95)
+from .ir import resolve_trust
+from .pareto import DIMENSION_PROVENANCE
 from .cache_order import prefix_stability
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __all__ = ["lint_prompt", "format_lint", "LintResult", "Issue",
            "compress_prompt", "CompressResult", "cache_order",
            "batch_cache_estimate", "CacheOrderResult", "optimize",
@@ -58,4 +61,6 @@ __all__ = ["lint_prompt", "format_lint", "LintResult", "Issue",
            "REFERENCE_ONLY", "OptimizationStrategy", "HeuristicStrategy",
            "ReflectiveStrategy", "FewShotSearchStrategy", "STRATEGIES",
            "run_benchmark", "prefix_stability", "release_gate",
-           "simulate_tool_actions", "POLICY_HASH", "__version__"]
+           "simulate_tool_actions", "POLICY_HASH", "RealModelProtocol",
+           "run_real_model_benchmark", "lcb95", "resolve_trust",
+           "DIMENSION_PROVENANCE", "__version__"]

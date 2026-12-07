@@ -46,6 +46,8 @@ class PromptRelease:
     labels: list[str] = field(default_factory=list)
     created_at: str = ""
     hash: str = ""
+    policy_version: str = ""
+    policy_hash: str = ""
 
     def __post_init__(self):
         parse_semver(self.version)
@@ -83,9 +85,10 @@ class PromptRegistry:
     def publish(self, name: str, prompt: str, version: Optional[str] = None,
                 bump: str = "patch", changelog: str = "",
                 labels: Optional[list[str]] = None,
-                activate: bool = True) -> PromptRelease:
+                activate: bool = True, invariants=None,
+                config_vars=None) -> PromptRelease:
         from .security import release_gate
-        gate = release_gate(prompt)
+        gate = release_gate(prompt, invariants, config_vars)
         if not gate["releasable"]:
             raise ValueError(
                 "Release gate fail-closed menolak prompt: "
@@ -99,7 +102,9 @@ class PromptRegistry:
         if version in existing:
             raise ValueError(f"{name}@{version} sudah ada; rilis bersifat immutable")
         release = PromptRelease(name, version, prompt, changelog,
-                                list(labels or []))
+                                list(labels or []),
+                                policy_version=gate["policy_version"],
+                                policy_hash=gate["policy_hash"])
         entry["releases"].append(release.to_dict())
         entry["releases"].sort(key=lambda r: parse_semver(r["version"]))
         if activate:
@@ -117,7 +122,9 @@ class PromptRegistry:
                 return PromptRelease(**rel)  # hash diverifikasi di konstruktor
         raise KeyError(f"Versi tidak ditemukan: {name}@{wanted}")
 
-    def rollback(self, name: str, version: Optional[str] = None) -> PromptRelease:
+    def rollback(self, name: str, version: Optional[str] = None,
+                 invariants=None, config_vars=None,
+                 allow_policy_change: bool = False) -> PromptRelease:
         """Aktifkan kembali versi lama (default: versi sebelum aktif)."""
         entry = self.data["prompts"].get(name)
         if not entry or not entry["releases"]:
@@ -130,6 +137,20 @@ class PromptRegistry:
                 raise ValueError(f"{name}: tidak ada versi sebelum {versions[0]}")
             version = versions[idx - 1]
         release = self.get(name, version)
+        # Rollback fail-closed: versi lama digerbang ulang dengan policy
+        # kini; policy berbeda wajib diakui eksplisit pemanggil.
+        from .security import release_gate, POLICY_HASH
+        gate = release_gate(release.prompt, invariants, config_vars)
+        if not gate["releasable"]:
+            raise ValueError(
+                "Rollback ditolak release gate kini: "
+                + "; ".join(v["id"] for v in gate["violations"]))
+        if (release.policy_hash and release.policy_hash != POLICY_HASH
+                and not allow_policy_change):
+            raise ValueError(
+                "Rollback lintas versi policy keamanan "
+                f"({release.policy_version} -> kini); "
+                "akui eksplisit allow_policy_change=True")
         entry["active"] = version
         self._save()
         return release
@@ -158,4 +179,6 @@ class PromptRegistry:
             for rel in entry["releases"]:
                 if content_hash(rel["prompt"]) != rel["hash"]:
                     problems.append(f"{name}@{rel['version']}: hash tidak cocok")
+                if not rel["prompt"].strip():
+                    problems.append(f"{name}@{rel['version']}: prompt kosong")
         return problems

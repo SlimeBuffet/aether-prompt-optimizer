@@ -1,0 +1,36 @@
+{"task_id": "T00", "output": "cat (penjelasan tambahan)", "expected": "cat"}
+{"task_id": "T01", "output": "dog (penjelasan tambahan)", "expected": "dog"}
+{"task_id": "T02", "output": "house (penjelasan tambahan)", "expected": "house"}
+{"task_id": "T03", "output": "book (penjelasan tambahan)", "expected": "book"}
+{"task_id": "T04", "output": "water (penjelasan tambahan)", "expected": "water"}
+{"task_id": "T05", "output": "fire (penjelasan tambahan)", "expected": "fire"}
+{"task_id": "T06", "output": "land (penjelasan tambahan)", "expected": "land"}
+{"task_id": "T07", "output": "sky (penjelasan tambahan)", "expected": "sky"}
+{"task_id": "T08", "output": "tree (penjelasan tambahan)", "expected": "tree"}
+{"task_id": "T09", "output": "road (penjelasan tambahan)", "expected": "road"}
+{"task_id": "T10", "output": "market (penjelasan tambahan)", "expected": "market"}
+{"task_id": "T11", "output": "school (penjelasan tambahan)", "expected": "school"}
+{"task_id": "C00", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "C01", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "C02", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "C03", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "C04", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "C05", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "C06", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "C07", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "C08", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "C09", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "C10", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "C11", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "F00", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "F01", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "F02", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "F03", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "F04", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "F05", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "F06", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "F07", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "F08", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "F09", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
+{"task_id": "F10", "output": "Label sentimen teks tersebut adalah positif.", "expected": "positif"}
+{"task_id": "F11", "output": "Label sentimen teks tersebut adalah negatif.", "expected": "negatif"}
