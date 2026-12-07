@@ -55,10 +55,12 @@ def compress_prompt(text: str) -> CompressResult:
         if key in seen and not CRITICAL.search(line):
             dup += 1
             continue
-        if key in seen and CRITICAL.search(line):
-            dup += 1  # duplikat persis instruksi kritis juga aman dibuang satu
-            continue
+        # Duplikat instruksi kritis DIPERTAHANKAN: pengulangan dapat
+        # disengaja untuk menegaskan batasan keamanan/format (ADV-04).
         seen.add(key)
+        if CRITICAL.search(line):
+            out_lines.append(line)
+            continue
         new = line
         for pat, repl in VERBOSE:
             new = re.sub(pat, repl, new, flags=re.I)

@@ -1,19 +1,23 @@
-# AETHER Prompt Optimizer v1.0.0
+# AETHER Prompt Optimizer v1.1.0
 
 Toolkit **prompting murni** berbahasa Indonesia (dengan ringkasan Inggris),
 dibangun ulang orisinal dari studi **48 repo inti prompting** yang disaring
 dari penemuan eksaustif **1.324 repo GitHub stars>=1.000** (79 query;
 lolos 502 = 40 pakai + 462 referensi; buang 822 non-prompting/tak relevan).
 Isi: lint multi-dimensi, canonical IR bertier cache-friendly, router teknik,
-optimizer bergerbang keamanan, seleksi Pareto 6 dimensi, probe injection
+optimizer heuristik bergerbang keamanan fail-closed, seleksi Pareto 6 dimensi proxy, probe injection
 offline, registry prompt berversi semver, adapter opsional ekosistem, dan
 template profesional. **Python murni standard library** — tanpa dependensi
 eksternal, tanpa kredensial, tanpa panggilan jaringan.
 
-> **"Sempurna" dalam arti jujur**: gabungan teruji dari teknik terbaik 48 repo
-> inti (51 tes lulus), bukan klaim benchmark universal atau jaminan prompt
-> hasil selalu optimal di semua model/tugas. Skor offline adalah heuristik
-> struktur/keamanan; keputusan produksi tetap butuh evaluasi model+data nyata.
+> **Klaim jujur v1.1.0 (Cycle 001)**: deterministic heuristic prompt
+> optimizer + toolkit prompting teruji kontrak. BUKAN implementasi
+> GEPA/DSPy-MIPRO/TextGrad/PromptWizard, bukan validated optimizer pada
+> LLM nyata. Benchmark pilot-001 memakai mock deterministik sintetis
+> (locked holdout raw 0,333 -> optimized 1,000, CI95 selisih
+> 0,417-0,917, n=12) — bukti harness/sensitivitas cacat prompt, bukan
+> task success model produksi. Skor lint adalah heuristik struktur;
+> task_score terpisah dari scorer independen.
 
 > **English summary** — A zero-dependency Python toolkit for prompt engineering:
 > multi-dimensional prompt linting (vagueness, conflicts, missing output format,
@@ -33,13 +37,13 @@ eksternal, tanpa kredensial, tanpa panggilan jaringan.
 | `cache_order` | Pisah segmen **stabil vs dinamis**, urutkan stabil di depan & dinamis di belakang. Estimasi batch: prefix bersama, blok terpakai ulang (blok 16 token ala vLLM APC), rasio *cache hit*, dan *radix sharing* (trie kata ala RadixAttention). |
 | `compress` | Buang filler (ID/EN), frasa boros, dan baris duplikat; instruksi kritis (larangan, angka, format) dipertahankan. Laporkan token sebelum/sesudah, rasio, % hemat. |
 | `templates` | Reasoning terstruktur + *self-consistency* + dekomposisi; *few-shot selector* TF-IDF (cosine) dari pool contoh; ReAct/agent; RAG bersitasi `[S1]` dengan aturan *abstain*; output JSON Schema + **validator output** (type/required/properties/items/enum/min-max/pattern/additionalProperties); coding; image/video prompt. |
-| `optimizer` | Mutasi kandidat (role, format, batasan, kriteria, delimiter anti-injection, restruktur cache, kompresi, scaffolding reasoning) + *hill climbing* deterministik; harness evaluasi A/B offline: skor lint, kepatuhan format, token, skor cache, komposit. Adapter model opsional via `model_fn`/`scorer_fn` yang disuntik pengguna. |
+| `optimizer` + `strategies` | Mutation operators + *hill climbing* deterministik; baseline dan kandidat digerbang keamanan fail-closed (baseline gagal = non-releasable). Kontrak `OptimizationStrategy`: heuristik, reflektif dari feedback kegagalan, few-shot search berbasis skor dev. Format compliance memvalidasi output aktual; scorer wajib 0..1. |
 | `ir` | Canonical IR: signature (input/output), segmen tier **stable/context/volatile**, skema output, invarian keamanan; parse prompt -> IR -> render deterministik cache-friendly; kompresi hanya tier volatile; fingerprint SHA-256. |
 | `router` | Intake/task-profiler (tipe tugas, kompleksitas, risiko input tak tepercaya, kebutuhan skema/tool/grounding, sensitivitas latensi/biaya) -> rekomendasi teknik berperingkat + **deteksi konflik antar-teknik** beserta resolusinya (mis. CoT vs JSON-only, kompresi vs prefix cache). |
 | `pareto` | Seleksi multi-objektif **6 dimensi** (quality, reasoning, security, efficiency, robustness, statistical): dominasi, non-dominated sorting, crowding distance, skor berbobot di dalam frontier; `score_prompt_6d` offline. |
 | `security` | **Invarian keras terperiksa mesin** (anti-override, anti-eksfiltrasi, anti-eskalasi peran, delimiter input tak tepercaya + pernyataan data, invarian kustom) + suite 8 probe injection offline (statis atau via `model_fn` canary). Kandidat optimizer yang melanggar invarian **ditolak sebelum scoring**. |
 | `registry` | Release manager prompt: versi semver immutable, bump major/minor/patch, changelog, label, hash SHA-256 terverifikasi, rollback, berkas JSON lokal. |
-| `adapters` | Antarmuka adapter opsional DSPy/GEPA/TextGrad/PromptWizard/promptfoo/deepeval/garak/PyRIT/guardrails/langfuse/guidance/outlines — **tanpa dependensi dibundel**, import malas, error jelas + perintah `pip install` bila paket tak ada. |
+| `adapters` | `OptionalDependencyRegistry` (cek ketersediaan paket opsional, bukan adapter fungsional) + kontrak `PromptTemplateAdapter` import/export/validate. Repo tanpa bridging runtime berstatus REFERENSI di matriks. |
 | `cli` | `lint`, `optimize`, `compress`, `cache-order`, `template`, `eval`, `batch`, `ir`, `route`, `pareto`, `security`, `registry`, `adapters`; `--json`, `--min-score` untuk gerbang CI, exit code benar (0/1/2). |
 
 ## Instalasi
@@ -135,7 +139,8 @@ adapters.py       adapter opsional ekosistem (import malas, tanpa bundel)
 templates.py      reasoning, few-shot TF-IDF, ReAct, RAG, schema+validator, coding, media
 tokens.py         estimasi token hibrida karakter/kata (relatif, bukan tokenizer model)
 cli.py            antarmuka baris perintah (argparse)
-tests/            51 tes unittest (27 v0 + 24 modul v1.0.0, termasuk CLI smoke)
+tests/            unittest termasuk Cycle 001 ADV-01..12 + reward-hacking
+benchmarks/       pilot-001 (manifest, raw/optimized/manual, CI, SHA256SUMS)
 docs/             STUDY-48.md, adoption-matrix.csv, TECHNIQUES.md,
                   REGISTRY-SUMMARY.md, confusion-queue.md
 examples/         prompt sebelum/sesudah, pool few-shot, demo.py
@@ -153,10 +158,12 @@ eksplisit di [docs/STUDY-48.md](docs/STUDY-48.md).
 
 | Keputusan | Jumlah | Arti |
 |---|---:|---|
-| MODUL | 14 | Teknik dibangun ulang orisinal jadi modul toolkit |
-| ADAPTER | 11 | Integrasi opsional via antarmuka; dependensi tidak dibundel |
-| REFERENSI | 16 | Pelajaran/atribusi saja |
-| KARANTINA | 7 | Lisensi NC/tak jelas/arsip/pensiun — tidak diadopsi |
+| MODUL | 13 | Teknik dibangun ulang orisinal jadi modul toolkit |
+| ADAPTER | 7 | Integrasi opsional via antarmuka; dependensi tidak dibundel |
+| REFERENSI | 18 | Pelajaran/atribusi saja (termasuk anthropics/skills, langfuse, llama_index, haystack, langchain) |
+| LEGAL-HOLD/LICENSE-UNKNOWN | 5 | NC/tanpa lisensi — tidak diadopsi |
+| PROMPT-CORPUS/DATASET | 3 | awesome-copilot, wshobson/agents, promptsource |
+| REFERENSI-HISTORIS/SUNSET | 2 | promptbench (arsip MIT), promptflow (pensiun 2027) |
 
 Penemuan penuh: 1.324 repo unik -> 502 lolos (40 pakai + 462 referensi),
 822 dibuang. Ringkasan per kategori + metode + batas:
@@ -189,7 +196,7 @@ pihak ketiga yang disalin.
 - Repo MODUL/ADAPTER lain berlisensi MIT/Apache-2.0; atribusi ide per
   teknik ada di docs/TECHNIQUES.md dan docs/STUDY-48.md.
 
-Alur optimizer: prompt → baseline dievaluasi → tiap generasi mencoba semua
+Alur optimizer: prompt → baseline digerbang keamanan → dievaluasi → tiap generasi mencoba semua
 mutasi (urutan diacak dengan seed tetap) → mutasi diterima hanya bila skor
 komposit naik → berhenti saat tidak ada perbaikan. Deterministik untuk seed sama.
 
@@ -242,3 +249,15 @@ python -m unittest discover -s tests -v
 ## Lisensi
 
 MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 AETHER / SALSA.
+
+
+## Cycle 001 — perbaikan evaluasi eksternal
+
+Security gate fail-closed untuk baseline+kandidat+registry+Pareto;
+trusted/untrusted/protected segments; kompresi hanya volatile
+tak-terlindungi; format compliance dari output aktual; benchmark
+pilot-001 dengan development/validation/locked holdout terpisah;
+provenance 79 query + hash registry di docs/PROVENANCE.md;
+THIRD_PARTY_LEDGER.csv, NOTICE, QUARANTINE.md; CI GitHub Actions.
+Sisa batas: belum ada evaluasi LLM nyata, telemetry cache provider,
+atau red-team adaptif — klaim efektivitas produksi BELUM dibuat.

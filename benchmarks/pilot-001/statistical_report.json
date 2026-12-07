@@ -1,0 +1,12 @@
+{
+  "method": "paired bootstrap CI95, 2000 reps, seed 42",
+  "locked_holdout": {
+    "mean_diff": 0.6667,
+    "ci95": [
+      0.4167,
+      0.9167
+    ],
+    "paired_n": 12
+  },
+  "claim_limit": "Bukti harness + sensitivitas cacat prompt pada tugas sintetis; bukan task success LLM nyata."
+}

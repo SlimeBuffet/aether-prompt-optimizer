@@ -6,7 +6,7 @@ Tanggal: 2026-12-07. Pekerja C. Metode: README cabang default (main, lalu master
 
 Keputusan adopsi: **MODUL** teknik dibangun ulang orisinal jadi modul toolkit; **ADAPTER** integrasi opsional via antarmuka, dependensi tidak dibundel; **REFERENSI** pelajaran/atribusi saja; **KARANTINA** lisensi tak jelas/non-komersial/arsip/risiko — tidak diadopsi.
 
-Ringkasan: MODUL 14 · ADAPTER 11 · REFERENSI 16 · KARANTINA 7 · total 48.
+Ringkasan: MODUL 13 · ADAPTER 7 · REFERENSI 18 · LEGAL-HOLD 4 + LICENSE-UNKNOWN 1 · total 48.
 
 
 ## Kategori: panduan

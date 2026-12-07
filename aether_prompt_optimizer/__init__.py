@@ -1,4 +1,4 @@
-"""AETHER Prompt Optimizer v1.0.0 — toolkit prompting orisinal, stdlib murni.
+"""AETHER Prompt Optimizer v1.1.0 — toolkit prompting orisinal, stdlib murni.
 
 Gabungan teruji dari studi 48 repo inti prompting + registry 502 repo:
 lint, IR kanonis bertier, router teknik, optimizer bergerbang keamanan,
@@ -22,13 +22,20 @@ from .pareto import (DIMENSIONS, Candidate, dominates, pareto_frontier,
                      non_dominated_sort, select as pareto_select,
                      weighted_score, score_prompt_6d)
 from .security import (Invariant, Violation, check_invariants, passes_gate,
-                       defenses_present, run_probes, security_report, PROBES)
+                       defenses_present, run_probes, security_report, PROBES,
+                       release_gate, simulate_tool_actions, POLICY_HASH)
 from .registry import (PromptRegistry, PromptRelease, parse_semver,
                        bump_semver, content_hash)
 from .adapters import (ADAPTERS, AdapterUnavailable, list_adapters,
-                       is_available, load_adapter, adapter_status)
+                       is_available, load_adapter, adapter_status,
+                       OptionalDependencyRegistry, PromptTemplateAdapter,
+                       REFERENCE_ONLY)
+from .strategies import (OptimizationStrategy, HeuristicStrategy,
+                         ReflectiveStrategy, FewShotSearchStrategy, STRATEGIES)
+from .benchmark import run_benchmark
+from .cache_order import prefix_stability
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __all__ = ["lint_prompt", "format_lint", "LintResult", "Issue",
            "compress_prompt", "CompressResult", "cache_order",
            "batch_cache_estimate", "CacheOrderResult", "optimize",
@@ -46,4 +53,9 @@ __all__ = ["lint_prompt", "format_lint", "LintResult", "Issue",
            "defenses_present", "run_probes", "security_report", "PROBES",
            "PromptRegistry", "PromptRelease", "parse_semver", "bump_semver",
            "content_hash", "ADAPTERS", "AdapterUnavailable", "list_adapters",
-           "is_available", "load_adapter", "adapter_status", "__version__"]
+           "is_available", "load_adapter", "adapter_status",
+           "OptionalDependencyRegistry", "PromptTemplateAdapter",
+           "REFERENCE_ONLY", "OptimizationStrategy", "HeuristicStrategy",
+           "ReflectiveStrategy", "FewShotSearchStrategy", "STRATEGIES",
+           "run_benchmark", "prefix_stability", "release_gate",
+           "simulate_tool_actions", "POLICY_HASH", "__version__"]

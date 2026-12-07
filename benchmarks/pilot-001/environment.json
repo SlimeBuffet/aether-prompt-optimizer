@@ -1,0 +1,7 @@
+{
+  "python": "stdlib only",
+  "model": "synthetic-oracle-mock (bukan LLM)",
+  "network": false,
+  "credentials": false,
+  "seed": 42
+}

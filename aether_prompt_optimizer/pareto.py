@@ -89,6 +89,14 @@ def select(candidates: list[Candidate], weights: dict | None = None,
     """Pilih k kandidat: layer Pareto dulu, lalu crowding + skor berbobot."""
     if not candidates:
         raise ValueError("Tidak ada kandidat")
+    # Release gate fail-closed: kandidat berprompt pelanggar invarian
+    # dikeluarkan sebelum seleksi, berapa pun skornya.
+    from .security import release_gate
+    rejected = [c.name for c in candidates
+                if c.prompt and not release_gate(c.prompt)["releasable"]]
+    candidates = [c for c in candidates if c.name not in rejected]
+    if not candidates:
+        raise ValueError(f"Semua kandidat ditolak security gate: {rejected}")
     layers = non_dominated_sort(candidates)
     chosen: list[Candidate] = []
     for layer in layers:
@@ -100,7 +108,8 @@ def select(candidates: list[Candidate], weights: dict | None = None,
             -weighted_score(c, weights), c.name))
         chosen.extend(ordered[:k - len(chosen)])
     frontier_names = {c.name for c in layers[0]}
-    return {"frontier": sorted(frontier_names),
+    return {"rejected_security": rejected,
+            "frontier": sorted(frontier_names),
             "layers": [[c.name for c in layer] for layer in layers],
             "selected": [{"name": c.name, "scores": c.scores,
                           "weighted": weighted_score(c, weights),
@@ -109,7 +118,8 @@ def select(candidates: list[Candidate], weights: dict | None = None,
 
 
 def score_prompt_6d(prompt: str, *, statistical: float = 0.5) -> Candidate:
-    """Skor 6D offline dari lint+keamanan. statistical = bukti eval eksternal
+    """Skor 6D PROXY offline dari lint+keamanan (dimensi bukan pengukuran
+    empiris independen). statistical = bukti eval eksternal
     (0..1) yang disuntik pemanggil; default 0.5 = belum ada bukti, bukan klaim."""
     from .lint import lint_prompt
     from .security import security_report

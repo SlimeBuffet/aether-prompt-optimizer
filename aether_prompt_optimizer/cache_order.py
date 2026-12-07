@@ -119,3 +119,16 @@ def batch_cache_estimate(prompts: list[str], block_tokens: int = 16) -> dict:
         "estimated_hit_ratio": round(min(1.0, reusable_tokens / avg_tokens), 3) if avg_tokens else 0.0,
         "radix_shared_ratio": round(shared / total_words, 3) if total_words else 0.0,
     }
+
+
+
+def prefix_stability(prompts: list[str]) -> dict:
+    """Stabilitas prefix yang terukur lokal. Ini BUKAN cache hit aktual:
+    hit provider hanya terbukti dari telemetry provider (cached tokens)."""
+    est = batch_cache_estimate(prompts)
+    return {"prefix_stability_ratio": est["estimated_hit_ratio"],
+            "common_prefix_tokens": est["common_prefix_tokens"],
+            "radix_shared_ratio": est["radix_shared_ratio"],
+            "provider_cache_hit": None,
+            "note": "provider_cache_hit butuh telemetry provider; "
+                    "estimasi lokal bukan bukti hit"}

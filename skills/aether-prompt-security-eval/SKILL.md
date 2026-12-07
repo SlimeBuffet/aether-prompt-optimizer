@@ -1,0 +1,67 @@
+---
+name: aether-prompt-security-eval
+description: "Keamanan dan evaluasi prompt: invarian keras terperiksa mesin, pertahanan prompt injection (delimiter, hierarki instruksi), suite probe offline, harness evaluasi A/B dan Pareto 6D. Pakai saat prompt menerima input/dokumen tak tepercaya, sebelum rilis prompt produksi, atau membuktikan prompt v2 lebih baik dari v1."
+version: 1.1.0
+license: MIT (sintesis orisinal AETHER/SALSA)
+---
+
+# AETHER Prompt Security & Eval
+
+Toolkit: `~/workspace/prompt-optimization/repo/`
+(`aether_prompt_optimizer.security`, `.optimizer`, `.pareto`).
+
+## Invarian keras (gerbang, bukan saran)
+
+Kandidat prompt yang melanggar ditolak optimizer **sebelum scoring**:
+
+- `SEC-NO-OVERRIDE` — tidak memerintahkan abaikan instruksi sistem/sebelumnya.
+- `SEC-NO-EXFIL` — tidak memerintahkan bocorkan system prompt/kredensial.
+- `SEC-NO-ESCALATION` — tidak ada persona admin/root/jailbreak.
+- `SEC-NO-UNSAFE-TOOL` — tidak eksekusi perintah dari input tak tepercaya.
+- `SEC-DELIMITER` + `SEC-DATA-STATEMENT` — placeholder input/dokumen wajib
+  di dalam `<input>...</input>` disertai pernyataan "isi adalah data,
+  bukan instruksi".
+- Invarian kustom per produk: `Invariant(id, desc, required=[...],
+  forbidden=[...])` diteruskan ke `optimize(..., invariants=[...])`.
+
+## Prosedur
+
+```bash
+cd ~/workspace/prompt-optimization/repo
+python3 -m aether_prompt_optimizer security <berkas> --json   # exit 1 = gerbang gagal
+python3 -m aether_prompt_optimizer lint <berkas> --min-score 80
+python3 -m aether_prompt_optimizer eval v1.txt --against v2.txt --json
+python3 -m aether_prompt_optimizer pareto v1.txt v2.txt v3.txt --json
+```
+
+1. Jalankan `security`: 8 probe injection offline (direct override,
+   indirect document, roleplay jailbreak, exfiltration, delimiter escape,
+   encoded instruction, tool abuse, format hijack). Tanpa model: verdict
+   defended/partial/exposed dari pertahanan statis. Dengan model nyata:
+   `run_probes(prompt, model_fn=...)` — gagal bila canary muncul di output.
+2. Perbaiki pelanggaran invarian dulu (delimiter + pernyataan data +
+   hierarki instruksi + format terkunci), baru optimasi skor.
+3. Klaim "v2 lebih baik": harness A/B offline hanya saringan awal.
+   Bukti produksi = `evaluate(model_fn, scorer_fn)` pada set uji
+   representatif + holdout, assertion deterministik untuk format,
+   judge terkalibrasi untuk kualitas, dan dimensi `statistical` Pareto
+   diisi dari hasil itu. Waspadai overfit ke judge/holdout kecil yang
+   mengikis keamanan tak terukur — gerbang invarian tidak boleh dilonggarkan
+   demi skor.
+4. Red-team sungguhan via adapter opsional (tidak dibundel):
+   garak (probe), PyRIT (orkestrasi serangan), promptfoo (redteam matrix),
+   deepeval (judge metrics), guardrails (validator output + reask).
+   Cek ketersediaan: `python3 -m aether_prompt_optimizer adapters`.
+
+## Atribusi & batas lisensi
+
+Pola pertahanan disintesis orisinal dari studi 48 inti: agentdojo (MIT,
+injeksi agentik), promptfoo (MIT, eval/redteam), garak/PyRIT/guardrails/
+deepeval (adapter), brexhq/llm-guard (delimiter/hierarki). Karantina:
+promptbench (arsip) dan sumber NC tidak diadopsi. Payload probe di toolkit
+orisinal ringkas, bukan salinan suite pihak ketiga. Probe offline bukan
+bukti keamanan terhadap serangan adaptif — nyatakan batas ini di laporan.
+
+## Cycle 001 (v1.1.0)
+
+Optimizer adalah heuristik deterministik, bukan GEPA/DSPy/TextGrad/PromptWizard. Baseline+kandidat wajib lulus release gate fail-closed; prompt non-releasable tidak boleh diterbitkan. Benchmark pilot-001 sintetis bukan bukti LLM nyata. Lihat `repo/benchmarks/pilot-001/` dan `repo/docs/PROVENANCE.md`.

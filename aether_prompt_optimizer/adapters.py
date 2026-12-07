@@ -1,9 +1,10 @@
-"""Adapter opsional ke ekosistem prompting — TANPA dependensi dibundel.
+"""Registry dependensi opsional + kontrak adapter template prompting — TANPA dependensi dibundel.
 
 Setiap adapter adalah antarmuka tipis: import malas (lazy) hanya saat
 dipanggil, error jelas bila paket tidak terpasang, dan tidak ada kredensial
 yang disimpan/dibaca modul ini. Keputusan adopsi studi 48: DSPy/GEPA/
-TextGrad/PromptWizard dibangun ulang sebagai modul inti; paket aslinya
+TextGrad/PromptWizard diadopsi sebagai konsep (bukan implementasi
+algoritma aslinya); paket aslinya
 tetap tersedia lewat adapter ini bila pengguna memasangnya sendiri.
 langfuse: hanya API inti MIT; direktori ee/ tidak disentuh.
 """
@@ -82,3 +83,56 @@ def adapter_status(name: str) -> dict:
     return {"name": spec.name, "available": is_available(name),
             "pip_package": spec.pip_package, "purpose": spec.purpose,
             "license": spec.license_note}
+
+class OptionalDependencyRegistry:
+    """Nama jujur komponen ini: memeriksa ketersediaan paket opsional.
+    Bukan adapter fungsional sampai kontrak di bawah diimplementasikan
+    per ekosistem dan diuji."""
+
+    @staticmethod
+    def status():
+        return list_adapters()
+
+    @staticmethod
+    def is_available(name):
+        return is_available(name)
+
+
+# Repo ADAPTER di matriks yang belum punya bridging runtime: REFERENSI
+# sampai adapter template nyata ada (reconcile matrix vs runtime).
+REFERENCE_ONLY = {
+    "langchain": "template import/export belum diimplementasikan",
+    "llama_index": "PromptTemplate adapter belum ada",
+    "haystack": "PromptBuilder adapter belum ada",
+    "adalflow": "workflow optimizer di luar scope prompting murni",
+    "langfuse-registry": "integrasi registry belum ada; inti MIT saja",
+}
+
+
+class PromptTemplateAdapter:
+    """Kontrak adapter template nyata: import/export/validate.
+    Implementasi generik teks/JSON orisinal; adapter ekosistem mewarisi
+    dan mengganti serialisasinya."""
+
+    name = "generic-text"
+
+    def import_template(self, source):
+        if isinstance(source, dict):
+            text = source.get("template") or source.get("prompt") or ""
+        else:
+            text = str(source)
+        if not text.strip():
+            raise ValueError("template kosong")
+        return {"template": text, "variables": sorted(
+            set(__import__("re").findall(r"\{\{\s*(\w+)\s*\}\}", text)))}
+
+    def export_template(self, canonical):
+        return canonical["template"] if isinstance(canonical, dict) else str(canonical)
+
+    def validate_compatibility(self, template):
+        try:
+            canon = self.import_template(template)
+        except (ValueError, TypeError) as exc:
+            return {"compatible": False, "reason": str(exc)}
+        return {"compatible": True, "variables": canon["variables"]}
+

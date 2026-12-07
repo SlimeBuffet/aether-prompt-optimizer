@@ -145,6 +145,12 @@ def validate_output(output: str, schema: dict) -> list[str]:
 _TYPES = {"object": dict, "array": list, "string": str, "number": (int, float),
           "integer": int, "boolean": bool, "null": type(None)}
 
+def _collect(data, schema: dict, path: str) -> list[str]:
+    errs: list[str] = []
+    _validate(data, schema, path, errs)
+    return errs
+
+
 def _validate(data, schema: dict, path: str, errors: list[str]) -> None:
     t = schema.get("type")
     if t:
@@ -157,6 +163,17 @@ def _validate(data, schema: dict, path: str, errors: list[str]) -> None:
         if not ok:
             errors.append(f"{path}: tipe harus {t}, ditemukan {type(data).__name__}")
             return
+    for sub_schema in schema.get("allOf", []):
+        _validate(data, sub_schema, path, errors)
+    if "anyOf" in schema and not any(
+            not _collect(data, s, path) for s in schema["anyOf"]):
+        errors.append(f"{path}: tidak cocok anyOf mana pun")
+    if "oneOf" in schema:
+        hits = sum(1 for s in schema["oneOf"] if not _collect(data, s, path))
+        if hits != 1:
+            errors.append(f"{path}: cocok {hits} skema oneOf, harus tepat 1")
+    if "not" in schema and not _collect(data, schema["not"], path):
+        errors.append(f"{path}: cocok skema 'not' yang dilarang")
     if "enum" in schema and data not in schema["enum"]:
         errors.append(f"{path}: nilai {data!r} tidak dalam enum {schema['enum']}")
     if isinstance(data, (int, float)) and not isinstance(data, bool):
@@ -179,6 +196,9 @@ def _validate(data, schema: dict, path: str, errors: list[str]) -> None:
                 _validate(val, props[key], f"{path}.{key}", errors)
             elif schema.get("additionalProperties") is False:
                 errors.append(f"{path}: field ekstra '{key}' tidak diizinkan")
+    if isinstance(data, list) and "minItems" in schema \
+            and len(data) < schema["minItems"]:
+        errors.append(f"{path}: item {len(data)} < minItems {schema['minItems']}")
     if isinstance(data, list) and "items" in schema:
         for i, item in enumerate(data):
             _validate(item, schema["items"], f"{path}[{i}]", errors)

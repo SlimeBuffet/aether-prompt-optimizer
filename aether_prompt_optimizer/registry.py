@@ -84,6 +84,12 @@ class PromptRegistry:
                 bump: str = "patch", changelog: str = "",
                 labels: Optional[list[str]] = None,
                 activate: bool = True) -> PromptRelease:
+        from .security import release_gate
+        gate = release_gate(prompt)
+        if not gate["releasable"]:
+            raise ValueError(
+                "Release gate fail-closed menolak prompt: "
+                + "; ".join(v["id"] for v in gate["violations"]))
         entry = self._entry(name)
         existing = {r["version"] for r in entry["releases"]}
         if version is None:

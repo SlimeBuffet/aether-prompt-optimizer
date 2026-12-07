@@ -23,16 +23,38 @@ _HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*$")
 _VAR = re.compile(r"\{\{\s*([a-zA-Z_][\w]*)\s*\}\}")
 
 
+TRUST_CLASSES = ("trusted", "untrusted", "protected")
+_PROTECTED = re.compile(
+    r"jangan|never|must not|dilarang|batasan|constraints?|kebijakan|policy|"
+    r"skema|schema|format output|output format|adalah data|bukan instruksi|"
+    r"hierarki instruksi|instruction hierarchy", re.I)
+
+
 @dataclass
 class Segment:
     name: str
-    tier: str           # stable | context | volatile
+    tier: str           # cache class: stable | context | volatile
     text: str
     role: str = "instruction"   # instruction|role|context|example|input|format
+    trust: str = "trusted"      # trust class, terpisah dari cache class
+    protected: bool = False     # tidak boleh diubah mutation/compression
+
+    def __post_init__(self):
+        if self.tier not in TIERS:
+            raise ValueError(f"tier tak dikenal: {self.tier}")
+        if self.trust not in TRUST_CLASSES:
+            raise ValueError(f"trust tak dikenal: {self.trust}")
+        if self.protected:
+            self.trust = "protected"
+
+    @property
+    def cache_class(self) -> str:
+        return self.tier
 
     def to_dict(self):
-        return {"name": self.name, "tier": self.tier,
-                "text": self.text, "role": self.role}
+        return {"name": self.name, "tier": self.tier, "cache_class": self.tier,
+                "text": self.text, "role": self.role, "trust": self.trust,
+                "protected": self.protected}
 
 
 @dataclass
@@ -55,7 +77,9 @@ class PromptIR:
     @classmethod
     def from_dict(cls, data: dict) -> "PromptIR":
         return cls(signature=data.get("signature", {"inputs": [], "outputs": []}),
-                   segments=[Segment(**s) for s in data.get("segments", [])],
+                   segments=[Segment(**{k: v for k, v in s.items()
+                                         if k != "cache_class"})
+                             for s in data.get("segments", [])],
                    output_schema=data.get("output_schema"),
                    invariants=data.get("invariants", []),
                    metadata=data.get("metadata", {}))
@@ -63,6 +87,16 @@ class PromptIR:
     def fingerprint(self) -> str:
         canonical = json.dumps(self.to_dict(), sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _trust_for(name: str, text: str, tier: str) -> tuple[str, bool]:
+    blob = name + "\n" + text
+    if _PROTECTED.search(blob):
+        return "protected", True
+    if tier == "volatile" or "{{" in text or re.search(
+            r"<(input|konteks|context|dokumen|document)>", blob, re.I):
+        return "untrusted", False
+    return "trusted", False
 
 
 def _classify(name: str, text: str) -> tuple[str, str]:
@@ -115,10 +149,13 @@ def parse_prompt(text: str) -> PromptIR:
                 para = para.strip()
                 if para:
                     tier, role = _classify("", para)
-                    segments.append(Segment("Instruksi", tier, para, role))
+                    trust, prot = _trust_for("", para, tier)
+                    segments.append(Segment("Instruksi", tier, para, role,
+                                            trust, prot))
             continue
         tier, role = _classify(seg_name, body)
-        segments.append(Segment(seg_name, tier, body, role))
+        trust, prot = _trust_for(seg_name, body, tier)
+        segments.append(Segment(seg_name, tier, body, role, trust, prot))
 
     inputs = sorted(set(_VAR.findall(text)))
     schema = _extract_schema(text)
@@ -159,7 +196,9 @@ def compress_volatile(ir: PromptIR) -> PromptIR:
     """Kompresi HANYA tier volatile; stable/context utuh demi prefix cache."""
     from .compress import compress_prompt
     segments = [Segment(s.name, s.tier,
-                        compress_prompt(s.text).text if s.tier == "volatile" else s.text,
-                        s.role) for s in ir.segments]
+                        compress_prompt(s.text).text
+                        if s.tier == "volatile" and not s.protected
+                        and s.trust != "protected" else s.text,
+                        s.role, s.trust, s.protected) for s in ir.segments]
     return PromptIR(ir.signature, segments, ir.output_schema,
                     ir.invariants, dict(ir.metadata))

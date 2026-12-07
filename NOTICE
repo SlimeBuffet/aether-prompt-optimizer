@@ -1,0 +1,4 @@
+AETHER Prompt Optimizer
+Copyright (c) 2026 AETHER / SALSA. MIT.
+
+Toolkit ini implementasi orisinal. Ide teknik dirujuk dari repo publik di docs/STUDY-48.md dan THIRD_PARTY_LEDGER.csv; tidak ada kode atau koleksi prompt pihak ketiga yang dibundel. Paket opsional yang dipasang pengguna tunduk pada lisensinya masing-masing (langfuse: inti MIT, direktori ee/ terpisah dan tidak disentuh).

@@ -1,0 +1,14 @@
+{
+  "benchmark": "pilot-001",
+  "model": "synthetic-oracle-mock (bukan LLM)",
+  "scorer": "exact-match / JSON-schema validation, independen dari lint",
+  "splits": {
+    "development": 12,
+    "validation": 12,
+    "locked_holdout": 12
+  },
+  "locked_holdout_used_by_optimizer": false,
+  "seed": 42,
+  "dataset_sha256": "dfe98f24286c94020fdb6599c0ec006e88d31f0f038ada5fba4a0f4c170e51b2",
+  "claim_limit": "Bukti harness + sensitivitas cacat prompt pada tugas sintetis; bukan task success LLM nyata."
+}
